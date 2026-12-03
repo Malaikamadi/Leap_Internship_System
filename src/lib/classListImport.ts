@@ -152,6 +152,18 @@ function validateNormalizedRows(rawTable: string[][]): {
   return { ok: true, rows: parsed };
 }
 
+async function readFileAsText(file: File): Promise<string> {
+  if (typeof file.text === 'function') {
+    return file.text();
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(reader.error || new Error('Failed to read uploaded file.'));
+    reader.readAsText(file);
+  });
+}
+
 export async function parseClassListFile(file: File): Promise<ClassImportParseResult> {
   const lower = file.name.toLowerCase();
   let fileType: 'CSV' | 'XLSX';
@@ -172,7 +184,7 @@ export async function parseClassListFile(file: File): Promise<ClassImportParseRe
   try {
     let rawTable: string[][];
     if (fileType === 'CSV') {
-      const text = await file.text();
+      const text = await readFileAsText(file);
       rawTable = parseCsvText(text);
     } else {
       const sheetRows = await readSheet(file);

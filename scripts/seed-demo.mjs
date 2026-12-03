@@ -341,7 +341,7 @@ export async function seedDatabase({ resetPrimaryStudent = false } = {}) {
       faculty: 'Faculty of Information & Communication Technology',
       department: 'Software Engineering & IT',
       programme: 'BSc (Hons) in Software Engineering with Multimedia',
-      academic_level: 'Year 4 / Undergraduate',
+      academic_level: 4,
       semester: 8,
       academic_year: '2025/2026',
       class_group: 'Group A',
@@ -355,7 +355,7 @@ export async function seedDatabase({ resetPrimaryStudent = false } = {}) {
       faculty: 'Faculty of Information & Communication Technology',
       department: 'Software Engineering & IT',
       programme: 'BSc (Hons) in Information Technology',
-      academic_level: 'Year 4 / Undergraduate',
+      academic_level: 4,
       semester: 8,
       academic_year: '2025/2026',
       class_group: 'Group A',
@@ -369,7 +369,7 @@ export async function seedDatabase({ resetPrimaryStudent = false } = {}) {
       faculty: 'Faculty of Business & Globalization',
       department: 'Business Information Systems',
       programme: 'BSc (Hons) in Business Information Systems',
-      academic_level: 'Year 4 / Undergraduate',
+      academic_level: 4,
       semester: 8,
       academic_year: '2025/2026',
       class_group: 'Group A',
@@ -383,7 +383,7 @@ export async function seedDatabase({ resetPrimaryStudent = false } = {}) {
       faculty: 'Faculty of Architecture & The Built Environment',
       department: 'Architectural Technology',
       programme: 'BSc (Hons) in Architectural Technology',
-      academic_level: 'Year 4 / Undergraduate',
+      academic_level: 4,
       semester: 8,
       academic_year: '2025/2026',
       class_group: 'Group A',
@@ -406,14 +406,14 @@ export async function seedDatabase({ resetPrimaryStudent = false } = {}) {
       .from('class_supervisor_assignments')
       .select('id, supervisor_id')
       .eq('class_id', classId)
-      .eq('status', 'ACTIVE')
+      .eq('is_active', true)
       .maybeSingle();
 
     if (activeAssign?.supervisor_id === supervisorId) return;
     if (activeAssign) {
       await admin
         .from('class_supervisor_assignments')
-        .update({ status: 'REVOKED', revoked_at: new Date().toISOString() })
+        .update({ is_active: false, revoked_at: new Date().toISOString() })
         .eq('id', activeAssign.id);
     }
 
@@ -421,7 +421,7 @@ export async function seedDatabase({ resetPrimaryStudent = false } = {}) {
       class_id: classId,
       supervisor_id: supervisorId,
       assigned_by: coordinatorUser.id,
-      status: 'ACTIVE',
+      is_active: true,
     });
     if (csaErr) throw csaErr;
   };
@@ -438,8 +438,6 @@ export async function seedDatabase({ resetPrimaryStudent = false } = {}) {
       personal_email: 'student@limkokwing.edu.sl',
       auth_user_id: studentUser.id,
       activation_status: 'VERIFIED',
-      email_verified: true,
-      email_verified_at: new Date().toISOString(),
       activated_at: new Date().toISOString(),
       classCode: 'BSE-Y4-S8-2025',
       spId: sp1.id,
@@ -450,8 +448,6 @@ export async function seedDatabase({ resetPrimaryStudent = false } = {}) {
       personal_email: 'kadiatu.bangura@student.limkokwing.edu.sl',
       auth_user_id: student2User.id,
       activation_status: 'VERIFIED',
-      email_verified: true,
-      email_verified_at: new Date().toISOString(),
       activated_at: new Date().toISOString(),
       classCode: 'BIT-Y4-S8-2025',
       spId: sp2.id,
@@ -462,8 +458,6 @@ export async function seedDatabase({ resetPrimaryStudent = false } = {}) {
       personal_email: 'samuel.koroma@student.limkokwing.edu.sl',
       auth_user_id: student3User.id,
       activation_status: 'VERIFIED',
-      email_verified: true,
-      email_verified_at: new Date().toISOString(),
       activated_at: new Date().toISOString(),
       classCode: 'BBIS-Y4-S8-2025',
       spId: sp3.id,
@@ -474,8 +468,6 @@ export async function seedDatabase({ resetPrimaryStudent = false } = {}) {
       personal_email: 'aminata.jalloh@student.limkokwing.edu.sl',
       auth_user_id: student4User.id,
       activation_status: 'VERIFIED',
-      email_verified: true,
-      email_verified_at: new Date().toISOString(),
       activated_at: new Date().toISOString(),
       classCode: 'BAT-Y4-S8-2025',
       spId: sp4.id,
@@ -492,8 +484,6 @@ export async function seedDatabase({ resetPrimaryStudent = false } = {}) {
           personal_email: item.personal_email,
           auth_user_id: item.auth_user_id,
           activation_status: item.activation_status,
-          email_verified: item.email_verified,
-          email_verified_at: item.email_verified_at,
           activated_at: item.activated_at,
           created_by: coordinatorUser.id,
         },
@@ -513,12 +503,11 @@ export async function seedDatabase({ resetPrimaryStudent = false } = {}) {
       {
         student_identity_id: identityRow.id,
         class_id: cls.id,
-        enrolment_status: 'ACTIVE',
+        enrolment_status: 'ENROLLED',
         internship_eligible: true,
-        added_by: coordinatorUser.id,
-        added_via: 'LEGACY_MIGRATION',
+        enrolled_by: coordinatorUser.id,
       },
-      { onConflict: 'student_identity_id,class_id' }
+      { onConflict: 'class_id,student_identity_id' }
     );
     if (enrErr) throw enrErr;
   }

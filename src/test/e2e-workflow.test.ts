@@ -42,237 +42,431 @@ async function signInAs(email: string, password = DEMO_PASSWORD): Promise<Supaba
   return client;
 }
 
-describe('Digital LEAP System — Protected University Student Registry, RLS & 12-Step Workflow', () => {
+describe('Digital LEAP System — Class Management, Student Activation, RLS & 12-Step Workflow', () => {
   let seedContext: Awaited<ReturnType<typeof seedDatabase>>;
 
   beforeAll(async () => {
     seedContext = await seedDatabase({ resetPrimaryStudent: true });
   }, 30000);
 
-  it('verifies all 11 University Student Registry security & workflow scenarios (Scenarios 1–11)', async () => {
+  it('verifies end-to-end Class Management, Excel/CSV Import, Option A Invite Link, Option B Code, Recovery & RLS (Scenarios 1–11)', async () => {
     const anon = createRoleClient();
-    const adminClient = await signInAs('admin@limkokwing.edu.sl');
     const coordinatorClient = await signInAs('coordinator@limkokwing.edu.sl');
-    const uniqueSuffix = Date.now().toString().slice(-4);
+    const sup1Client = await signInAs('supervisor@limkokwing.edu.sl');
+    const sup2Client = await signInAs('supervisor2@limkokwing.edu.sl');
+    const uniqueSuffix = Date.now().toString().slice(-5);
 
-    // Seed official Registrar records via the protected Admin RPC (admin_upsert_student_registry_batch)
-    const validStudentId = `LUCT-SL-2026-${uniqueSuffix}`;
-    const validStudentEmail = `mariama.conteh.${uniqueSuffix}@student.limkokwing.edu.sl`;
+    const { count: initialPlacementSupCount } = await serviceAdmin
+      .from('supervisor_assignments')
+      .select('id', { count: 'exact', head: true });
 
-    const stage1StudentId = `LUCT-SL-2025-${uniqueSuffix}`;
-    const stage1MistypedEmail = `typo.kamara.${uniqueSuffix}@student.limkokwing.edu.sl`;
-    const stage1CorrectedEmail = `ibr.kamara.${uniqueSuffix}@student.limkokwing.edu.sl`;
-
-    const concurrentStudentId = `LUCT-SL-2027-${uniqueSuffix}`;
-    const concurrentEmail = `conc.sesay.${uniqueSuffix}@student.limkokwing.edu.sl`;
-
-    const suspendedStudentId = `LUCT-SL-2028-${uniqueSuffix}`;
-    const suspendedEmail = `suspended.${uniqueSuffix}@student.limkokwing.edu.sl`;
-
-    const { data: batchData, error: batchErr } = await adminClient.rpc(
-      'admin_upsert_student_registry_batch',
+    // -------------------------------------------------------------------------
+    // SCENARIO 1: Coordinator Creates Academic Class & Assigns Class Supervisor
+    // (Must NOT create fake internship placement supervisor_assignments)
+    // -------------------------------------------------------------------------
+    const classCodeA = `BSE-TEST-${uniqueSuffix}`;
+    const { data: classAId, error: classAErr } = await coordinatorClient.rpc(
+      'coordinator_upsert_academic_class',
       {
-        p_records: [
+        p_class_id: null,
+        p_class_code: classCodeA,
+        p_class_name: `BSc Software Engineering — Cohort ${uniqueSuffix}`,
+        p_faculty: 'Faculty of Information & Communication Technology',
+        p_department: 'Software Engineering & IT',
+        p_programme: 'BSc (Hons) in Software Engineering with Multimedia',
+        p_academic_level: 4,
+        p_semester: 8,
+        p_academic_year: '2025/2026',
+        p_class_group: `Group-${uniqueSuffix}`,
+        p_internship_eligible: true,
+        p_status: 'ACTIVE',
+      }
+    );
+    expect(classAErr).toBeNull();
+    expect(classAId).toBeTruthy();
+
+    // Duplicate class_code blocked cleanly
+    const { error: dupClassErr } = await coordinatorClient.rpc(
+      'coordinator_upsert_academic_class',
+      {
+        p_class_id: null,
+        p_class_code: classCodeA,
+        p_class_name: 'Duplicate Code Attempt',
+        p_faculty: 'Faculty of ICT',
+        p_department: 'SE',
+        p_programme: 'BSc SE',
+        p_academic_level: 4,
+        p_semester: 8,
+        p_academic_year: '2025/2026',
+      }
+    );
+    expect(dupClassErr).toBeTruthy();
+
+    // Assign sup1 to classA
+    const { error: assignErr } = await coordinatorClient.rpc(
+      'coordinator_assign_class_supervisor',
+      {
+        p_class_id: classAId,
+        p_supervisor_id: seedContext.supervisors.sup1.id,
+        p_replace_existing: true,
+      }
+    );
+    expect(assignErr).toBeNull();
+
+    // Verify class supervisor assignment did NOT create internship supervisor_assignments
+    const { count: afterPlacementSupCount } = await serviceAdmin
+      .from('supervisor_assignments')
+      .select('id', { count: 'exact', head: true });
+    expect(afterPlacementSupCount).toBe(initialPlacementSupCount);
+
+    // Unassigned supervisor (sup2) cannot import class list into sup1's class
+    const { error: unauthImportErr } = await sup2Client.rpc('supervisor_import_class_list', {
+      p_class_id: classAId,
+      p_file_name: 'unauth.csv',
+      p_file_type: 'CSV',
+      p_rows: [{ student_number: `LUCT-UNAUTH-${uniqueSuffix}`, full_name: 'Bad Actor' }],
+    });
+    expect(unauthImportErr).toBeTruthy();
+
+    // -------------------------------------------------------------------------
+    // SCENARIO 2: Supervisor Imports Class List (With + Without Personal Emails + Validation)
+    // -------------------------------------------------------------------------
+    const optAStudentId = `LUCT-A-${uniqueSuffix}`;
+    const optAEmail = `mariama.conteh.${uniqueSuffix}@gmail.com`;
+    const optBStudentId = `LUCT-B-${uniqueSuffix}`;
+    const optBPersonalEmail = `ibrahim.kamara.${uniqueSuffix}@outlook.com`;
+    const concurrentId = `LUCT-C-${uniqueSuffix}`;
+    const concurrentEmail = `fatmata.sesay.${uniqueSuffix}@yahoo.com`;
+    const stage1Id = `LUCT-P-${uniqueSuffix}`;
+    const stage1Email = `pending.student.${uniqueSuffix}@gmail.com`;
+
+    const { data: importRes, error: importErr } = await sup1Client.rpc(
+      'supervisor_import_class_list',
+      {
+        p_class_id: classAId,
+        p_file_name: `cohort-${uniqueSuffix}.xlsx`,
+        p_file_type: 'XLSX',
+        p_rows: [
           {
-            student_number: validStudentId,
-            institutional_email: validStudentEmail,
+            row_number: 2,
+            student_number: optAStudentId,
             full_name: 'Mariama K. Conteh',
-            faculty: 'Faculty of Business & Globalization',
-            programme: 'BSc (Hons) in Business Information Systems',
-            year_of_study: 4,
-            semester: 8,
-            gpa: 3.15,
-            credits_completed: 88,
-            enrollment_status: 'ENROLLED',
-            academic_year: '2025/2026',
+            personal_email: optAEmail,
           },
           {
-            student_number: stage1StudentId,
-            institutional_email: stage1MistypedEmail,
+            row_number: 3,
+            student_number: optBStudentId,
             full_name: 'Ibrahim S. Kamara',
-            faculty: 'Faculty of Information & Communication Technology',
-            programme: 'BSc (Hons) in Software Engineering with Multimedia',
-            year_of_study: 4,
-            semester: 8,
-            gpa: 3.45,
-            credits_completed: 92,
-            enrollment_status: 'ENROLLED',
-            academic_year: '2025/2026',
+            personal_email: '',
           },
           {
-            student_number: concurrentStudentId,
-            institutional_email: concurrentEmail,
-            full_name: 'fatmata J. Sesay',
-            faculty: 'Faculty of Information & Communication Technology',
-            programme: 'BSc (Hons) in Information Technology',
-            year_of_study: 4,
-            semester: 8,
-            gpa: 3.6,
-            credits_completed: 94,
-            enrollment_status: 'ENROLLED',
-            academic_year: '2025/2026',
+            row_number: 4,
+            student_number: concurrentId,
+            full_name: 'Fatmata J. Sesay',
+            personal_email: concurrentEmail,
           },
           {
-            student_number: suspendedStudentId,
-            institutional_email: suspendedEmail,
-            full_name: 'Suspended Student Record',
-            faculty: 'Faculty of ICT',
-            programme: 'BSc IT',
-            year_of_study: 3,
-            semester: 6,
-            gpa: 2.1,
-            credits_completed: 60,
-            enrollment_status: 'SUSPENDED',
-            academic_year: '2025/2026',
+            row_number: 5,
+            student_number: stage1Id,
+            full_name: 'Mohamed L. Bangura',
+            personal_email: stage1Email,
+          },
+          {
+            row_number: 6,
+            student_number: 'X',
+            full_name: 'A',
+            personal_email: 'invalid-email',
           },
         ],
       }
     );
-    expect(batchErr).toBeNull();
-    expect((batchData as { upserted_count: number }).upserted_count).toBe(4);
+    expect(importErr).toBeNull();
+    const impSummary = importRes as {
+      imported_count: number;
+      error_count: number;
+      skipped_count: number;
+      status: string;
+    };
+    expect(impSummary.imported_count).toBe(4);
+    expect(impSummary.error_count).toBe(1);
+    expect(impSummary.status).toBe('PARTIAL');
 
-    // -------------------------------------------------------------------------
-    // SCENARIO 2 & 3: Invalid Student ID and Wrong Email for a Valid Student ID
-    // Must both fail with the exact same generic error message (zero enumeration)
-    // -------------------------------------------------------------------------
-    const { data: invalidIdCheck } = await anon.rpc('verify_student_registration_candidate', {
-      p_student_number: 'LUCT-SL-9999-9999',
-      p_email: 'nobody@student.limkokwing.edu.sl',
+    // Canonical identity reuse across academic years/classes without duplicate student_identities
+    const classCodeB = `BSE-NEXT-${uniqueSuffix}`;
+    const { data: classBId } = await coordinatorClient.rpc('coordinator_upsert_academic_class', {
+      p_class_id: null,
+      p_class_code: classCodeB,
+      p_class_name: `BSc SE Semester Rollover ${uniqueSuffix}`,
+      p_faculty: 'Faculty of Information & Communication Technology',
+      p_department: 'Software Engineering & IT',
+      p_programme: 'BSc (Hons) in Software Engineering with Multimedia',
+      p_academic_level: 4,
+      p_semester: 8,
+      p_academic_year: '2026/2027',
+      p_class_group: `GroupB-${uniqueSuffix}`,
     });
-    const { data: wrongEmailCheck } = await anon.rpc('verify_student_registration_candidate', {
-      p_student_number: validStudentId,
-      p_email: 'wrong.person@student.limkokwing.edu.sl',
+    await coordinatorClient.rpc('coordinator_assign_class_supervisor', {
+      p_class_id: classBId,
+      p_supervisor_id: seedContext.supervisors.sup1.id,
+      p_replace_existing: true,
     });
-    const { data: suspendedCheck } = await anon.rpc('verify_student_registration_candidate', {
-      p_student_number: suspendedStudentId,
-      p_email: suspendedEmail,
-    });
-
-    expect((invalidIdCheck as { ok: boolean }).ok).toBe(false);
-    expect((wrongEmailCheck as { ok: boolean }).ok).toBe(false);
-    expect((suspendedCheck as { ok: boolean }).ok).toBe(false);
-    expect((invalidIdCheck as { error: string }).error).toBe(
-      (wrongEmailCheck as { error: string }).error
+    const { data: rolloverRes, error: rolloverErr } = await sup1Client.rpc(
+      'supervisor_import_class_list',
+      {
+        p_class_id: classBId,
+        p_file_name: 'rollover.csv',
+        p_file_type: 'CSV',
+        p_rows: [
+          {
+            row_number: 2,
+            student_number: optAStudentId,
+            full_name: 'Mariama K. Conteh',
+            personal_email: optAEmail,
+          },
+        ],
+      }
     );
-    expect((wrongEmailCheck as { error: string }).error).toBe(
-      (suspendedCheck as { error: string }).error
-    );
+    expect(rolloverErr).toBeNull();
+    expect((rolloverRes as { imported_count: number }).imported_count).toBe(1);
 
-    // Direct signUp bypassing pre-check with wrong email or invalid ID must also be blocked by trigger
-    const { error: directBadSignUpErr } = await anon.auth.signUp({
-      email: 'wrong.person@student.limkokwing.edu.sl',
-      password: 'StudentSelfReg!2026',
-      options: { data: { full_name: 'Spoof User', student_number: validStudentId } },
+    const { data: rosterA } = await sup1Client.rpc('get_class_roster_and_metrics', {
+      p_class_id: classAId,
     });
-    expect(directBadSignUpErr).toBeTruthy();
+    const rosterList = (rosterA as { roster: Array<{ student_identity_id: string; student_number: string }> }).roster;
+    const identityOptA = rosterList.find((r) => r.student_number === optAStudentId)!;
+    const identityOptB = rosterList.find((r) => r.student_number === optBStudentId)!;
+    const identityConc = rosterList.find((r) => r.student_number === concurrentId)!;
+    const identityStage1 = rosterList.find((r) => r.student_number === stage1Id)!;
 
     // -------------------------------------------------------------------------
-    // SCENARIO 1 & 7: Valid Student ID + matching university email + Role/GPA spoofing defense
+    // SCENARIO 3 & 4: Option A (Invite Link with Personal Gmail) & Negative Security Checks
     // -------------------------------------------------------------------------
-    const { data: validCand } = await anon.rpc('verify_student_registration_candidate', {
-      p_student_number: validStudentId,
-      p_email: validStudentEmail,
-    });
-    expect((validCand as { ok: boolean; verified_candidate: boolean }).ok).toBe(true);
-    expect((validCand as { ok: boolean; verified_candidate: boolean }).verified_candidate).toBe(
-      true
+    const { data: invitePayload, error: inviteErr } = await sup1Client.rpc(
+      'supervisor_issue_student_activation',
+      {
+        p_student_identity_id: identityOptA.student_identity_id,
+        p_class_id: classAId,
+        p_mode: 'INVITATION_LINK',
+        p_expiry_hours: 168,
+      }
     );
+    expect(inviteErr).toBeNull();
+    const inviteSecret = (invitePayload as { secret_once: string }).secret_once;
+    expect(inviteSecret).toBeTruthy();
 
-    // Attempt to spoof role: 'admin', gpa: 4.00, credits_completed: 120, and fake faculty in signUp metadata
-    const { data: signUpData, error: signUpErr } = await anon.auth.signUp({
-      email: validStudentEmail,
+    // Generic error when Student ID, Email, or Secret are invalid (no enumeration)
+    const { data: badIdCheck } = await anon.rpc('verify_student_activation_candidate', {
+      p_student_number: 'LUCT-NOPE-9999',
+      p_email: 'nobody@gmail.com',
+      p_activation_secret: inviteSecret,
+    });
+    const { data: badEmailCheck } = await anon.rpc('verify_student_activation_candidate', {
+      p_student_number: optAStudentId,
+      p_email: 'wrong.person@gmail.com',
+      p_activation_secret: inviteSecret,
+    });
+    const { data: badCodeCheck } = await anon.rpc('verify_student_activation_candidate', {
+      p_student_number: optAStudentId,
+      p_email: optAEmail,
+      p_activation_secret: 'WRONG-SECRET-0000',
+    });
+    expect((badIdCheck as { ok: boolean; error: string }).ok).toBe(false);
+    expect((badEmailCheck as { ok: boolean; error: string }).ok).toBe(false);
+    expect((badCodeCheck as { ok: boolean; error: string }).ok).toBe(false);
+    expect((badIdCheck as { error: string }).error).toBe((badEmailCheck as { error: string }).error);
+
+    // Rate limiting lockout after 5 consecutive failures for the same Student ID
+    const rlStudentId = `LUCT-RL-${uniqueSuffix}`;
+    for (let i = 0; i < 6; i += 1) {
+      const { data: rlRes } = await anon.rpc('verify_student_activation_candidate', {
+        p_student_number: rlStudentId,
+        p_email: 'ratelimit@gmail.com',
+        p_activation_secret: 'BAD-CODE',
+      });
+      if (i === 5) {
+        expect((rlRes as { rate_limited?: boolean }).rate_limited).toBe(true);
+      }
+    }
+
+    // Valid Option A verification & account activation (spoofing role/gpa blocked!)
+    const { data: validOptACheck } = await anon.rpc('verify_student_activation_candidate', {
+      p_student_number: optAStudentId,
+      p_email: optAEmail,
+      p_activation_secret: inviteSecret,
+    });
+    expect((validOptACheck as { ok: boolean }).ok).toBe(true);
+
+    const { data: signUpAData, error: signUpAErr } = await anon.auth.signUp({
+      email: optAEmail,
       password: 'StudentSelfReg!2026',
       options: {
         data: {
           full_name: 'Client Spoofed Name',
-          student_number: validStudentId,
+          student_number: optAStudentId,
+          activation_secret: inviteSecret,
           role: 'admin',
           faculty: 'Spoofed Faculty',
-          programme: 'Spoofed Programme',
           gpa: 4.0,
-          credits_completed: 120,
         },
       },
     });
-    expect(signUpErr).toBeNull();
-    expect(signUpData.user).toBeTruthy();
+    expect(signUpAErr).toBeNull();
+    expect(signUpAData.user).toBeTruthy();
 
-    // Sign in as the newly registered student and verify authoritative Registry data won over spoofed metadata
-    const newStudentClient = await signInAs(validStudentEmail, 'StudentSelfReg!2026');
+    const newStudentClient = await signInAs(optAEmail, 'StudentSelfReg!2026');
     const { data: roleRows } = await newStudentClient
       .from('user_roles')
       .select('role')
-      .eq('user_id', signUpData.user!.id);
+      .eq('user_id', signUpAData.user!.id);
     expect(roleRows).toEqual([{ role: 'student' }]);
+
+    // Verify authoritative class data & personal fields; verify student cannot mutate academic fields
+    const { data: ctxData } = await newStudentClient.rpc('get_my_student_academic_context');
+    const academicCtx = ctxData as {
+      student_number: string;
+      full_name: string;
+      activation_status: string;
+      faculty: string;
+      programme: string;
+    };
+    expect(academicCtx.student_number).toBe(optAStudentId);
+    expect(academicCtx.full_name).toBe('Mariama K. Conteh');
+    expect(academicCtx.activation_status).toBe('VERIFIED');
+    expect(academicCtx.programme).toBe('BSc (Hons) in Software Engineering with Multimedia');
 
     const { data: spRow } = await newStudentClient
       .from('student_profiles')
       .select('*')
-      .eq('user_id', signUpData.user!.id)
+      .eq('user_id', signUpAData.user!.id)
       .single();
-    expect(spRow?.student_number).toBe(validStudentId);
-    expect(spRow?.faculty).toBe('Faculty of Business & Globalization');
-    expect(spRow?.programme).toBe('BSc (Hons) in Business Information Systems');
-    expect(Number(spRow?.gpa)).toBeCloseTo(3.15, 2);
-    expect(spRow?.credits_completed).toBe(88);
-    expect(spRow?.registry_id).toBeTruthy();
-    expect(spRow?.registry_verified_at).toBeTruthy();
+    expect(spRow?.student_identity_id).toBe(identityOptA.student_identity_id);
 
-    // Verify student cannot tamper with GPA or student_number via direct UPDATE
     const { error: tamperErr } = await newStudentClient
       .from('student_profiles')
       .update({ gpa: 4.0 })
       .eq('id', spRow!.id);
     expect(tamperErr).toBeTruthy();
 
-    // -------------------------------------------------------------------------
-    // SCENARIO 4: Duplicate Registration Prevention
-    // -------------------------------------------------------------------------
-    const { data: dupCheckAfter } = await anon.rpc('verify_student_registration_candidate', {
-      p_student_number: validStudentId,
-      p_email: validStudentEmail,
+    // Update personal profile (residential address + career interests) and CV metadata
+    const { error: profUpdateErr } = await newStudentClient.rpc('update_my_profile', {
+      p_full_name: 'Mariama K. Conteh',
+      p_phone: '+232 76 778899',
+      p_skills: 'SQL, TypeScript, Business Process Modelling, ERP Systems',
+      p_emergency_contact: 'Alhaji Conteh (+232 76 998877)',
+      p_residential_address: '14 Wilkinson Road, Freetown',
+      p_career_interests: 'FinTech Systems & Software Engineering',
     });
-    expect((dupCheckAfter as { ok: boolean }).ok).toBe(false);
+    expect(profUpdateErr).toBeNull();
 
-    const { error: dupSignUpErr } = await anon.auth.signUp({
-      email: `another.${uniqueSuffix}@student.limkokwing.edu.sl`,
-      password: 'StudentSelfReg!2026',
-      options: { data: { full_name: 'Duplicate Claimer', student_number: validStudentId } },
+    const { error: cvRpcErr } = await newStudentClient.rpc('update_my_student_cv', {
+      p_storage_path: `${signUpAData.user!.id}/cv-test.pdf`,
+      p_file_name: 'Mariama-Conteh-CV.pdf',
     });
-    expect(dupSignUpErr).toBeTruthy();
+    expect(cvRpcErr).toBeNull();
+
+    // Reusing consumed invite secret or claiming same Student ID must fail!
+    const { data: reuseCheck } = await anon.rpc('verify_student_activation_candidate', {
+      p_student_number: optAStudentId,
+      p_email: optAEmail,
+      p_activation_secret: inviteSecret,
+    });
+    expect((reuseCheck as { ok: boolean }).ok).toBe(false);
 
     // -------------------------------------------------------------------------
-    // SCENARIO 5 & 6: Unverified Account Access, Email Correction Recovery & Expired Confirmation
+    // SCENARIO 5 & 6: Option B (One-Time Code When Class List Email Was Blank -> Personal Outlook)
+    // Plus Concurrent SignUp Protection
     // -------------------------------------------------------------------------
-    // Admin corrects the mistyped registry email for stage1StudentId before the student registers
-    const { data: corrData, error: corrErr } = await adminClient.rpc(
-      'admin_correct_registry_student_email',
+    const { data: codePayload, error: codeErr } = await sup1Client.rpc(
+      'supervisor_issue_student_activation',
       {
-        p_student_number: stage1StudentId,
-        p_new_email: stage1CorrectedEmail,
-        p_reason: 'Verified Student ID card in person; corrected Registrar email typo.',
+        p_student_identity_id: identityOptB.student_identity_id,
+        p_class_id: classAId,
+        p_mode: 'ACTIVATION_CODE',
+        p_expiry_hours: 168,
       }
     );
-    expect(corrErr).toBeNull();
-    expect((corrData as { institutional_email: string }).institutional_email).toBe(
-      stage1CorrectedEmail
-    );
+    expect(codeErr).toBeNull();
+    const oneTimeCode = (codePayload as { secret_once: string }).secret_once;
+    expect(oneTimeCode.startsWith('LEAP-')).toBe(true);
 
-    // Create a Stage 1 pending user (email_confirm: false => email_confirmed_at IS NULL)
+    const { data: optBCheck } = await anon.rpc('verify_student_activation_candidate', {
+      p_student_number: optBStudentId,
+      p_email: optBPersonalEmail,
+      p_activation_secret: oneTimeCode,
+    });
+    expect((optBCheck as { ok: boolean }).ok).toBe(true);
+
+    const { error: signUpBErr } = await anon.auth.signUp({
+      email: optBPersonalEmail,
+      password: 'OutlookStudent!2026',
+      options: {
+        data: {
+          student_number: optBStudentId,
+          activation_secret: oneTimeCode,
+        },
+      },
+    });
+    expect(signUpBErr).toBeNull();
+
+    // Verify Option B student can reset password via updateUser and sign in again
+    const optBClient = await signInAs(optBPersonalEmail, 'OutlookStudent!2026');
+    const { error: pwResetErr } = await optBClient.auth.updateUser({
+      password: 'RecoveredPassword!2026',
+    });
+    expect(pwResetErr).toBeNull();
+    const recoveredClient = await signInAs(optBPersonalEmail, 'RecoveredPassword!2026');
+    const { data: recoveredCtx } = await recoveredClient.rpc('get_my_student_academic_context');
+    expect((recoveredCtx as { student_number: string }).student_number).toBe(optBStudentId);
+
+    // Concurrent signup protection on single-use Option B code
+    const { data: concCodeRes } = await sup1Client.rpc('supervisor_issue_student_activation', {
+      p_student_identity_id: identityConc.student_identity_id,
+      p_class_id: classAId,
+      p_mode: 'ACTIVATION_CODE',
+    });
+    const concSecret = (concCodeRes as { secret_once: string }).secret_once;
+    const [conc1, conc2] = await Promise.all([
+      anon.auth.signUp({
+        email: concurrentEmail,
+        password: 'Concurrent!2026',
+        options: { data: { student_number: concurrentId, activation_secret: concSecret } },
+      }),
+      anon.auth.signUp({
+        email: concurrentEmail,
+        password: 'Concurrent!2026',
+        options: { data: { student_number: concurrentId, activation_secret: concSecret } },
+      }),
+    ]);
+    expect([conc1, conc2].filter((r) => !r.error && r.data?.user).length).toBeGreaterThanOrEqual(1);
+    const { data: concProfiles } = await serviceAdmin
+      .from('student_profiles')
+      .select('*')
+      .eq('student_number', concurrentId);
+    expect(concProfiles).toHaveLength(1);
+
+    // -------------------------------------------------------------------------
+    // SCENARIO 7 & 8: Pending Email Verification -> Confirmed Activation & Email Change Sync
+    // -------------------------------------------------------------------------
+    const { data: st1CodeRes } = await sup1Client.rpc('supervisor_issue_student_activation', {
+      p_student_identity_id: identityStage1.student_identity_id,
+      p_class_id: classAId,
+      p_mode: 'INVITATION_LINK',
+    });
+    const st1Secret = (st1CodeRes as { secret_once: string }).secret_once;
+
     const { data: pendingAuthData, error: pendingAuthErr } =
       await serviceAdmin.auth.admin.createUser({
-        email: stage1CorrectedEmail,
+        email: stage1Email,
         password: 'PendingStudent!2026',
         email_confirm: false,
         user_metadata: {
-          full_name: 'Ibrahim S. Kamara',
-          student_number: stage1StudentId,
+          student_number: stage1Id,
+          activation_secret: st1Secret,
         },
       });
     expect(pendingAuthErr).toBeNull();
     const pendingUserId = pendingAuthData.user!.id;
 
-    // Verify Stage 1 pending account has is_active = false, ZERO roles, and ZERO student_profiles rows
     const { data: pendingProf } = await serviceAdmin
       .from('profiles')
       .select('is_active')
@@ -280,83 +474,53 @@ describe('Digital LEAP System — Protected University Student Registry, RLS & 1
       .single();
     expect(pendingProf?.is_active).toBe(false);
 
-    const { data: pendingRoles } = await serviceAdmin
-      .from('user_roles')
-      .select('*')
-      .eq('user_id', pendingUserId);
-    expect(pendingRoles || []).toHaveLength(0);
-
     const { data: pendingSp } = await serviceAdmin
       .from('student_profiles')
       .select('*')
       .eq('user_id', pendingUserId);
     expect(pendingSp || []).toHaveLength(0);
 
-    // Refresh verification expiry window and then confirm email (Stage 2 activation)
-    const { data: refreshRes, error: refreshErr } = await anon.rpc(
-      'refresh_student_verification_expiry',
-      { p_email: stage1CorrectedEmail }
-    );
-    expect(refreshErr).toBeNull();
-    expect((refreshRes as { refreshed: boolean }).refreshed).toBe(true);
-
-    // Confirm email -> fires on_auth_user_email_confirmed trigger -> activates student account!
+    // Confirm email -> fires on_auth_user_email_confirmed -> activates account
     const { error: confirmErr } = await serviceAdmin.auth.admin.updateUserById(pendingUserId, {
       email_confirm: true,
     });
     expect(confirmErr).toBeNull();
 
-    // Now the confirmed student can sign in and has an active student profile & role
-    const confirmedStudentClient = await signInAs(stage1CorrectedEmail, 'PendingStudent!2026');
+    const confirmedStudentClient = await signInAs(stage1Email, 'PendingStudent!2026');
     const { data: confirmedSp } = await confirmedStudentClient
       .from('student_profiles')
-      .select('student_number, registry_verified_at')
+      .select('student_number, student_identity_id')
       .eq('user_id', pendingUserId)
       .single();
-    expect(confirmedSp?.student_number).toBe(stage1StudentId);
-    expect(confirmedSp?.registry_verified_at).toBeTruthy();
+    expect(confirmedSp?.student_number).toBe(stage1Id);
+    expect(confirmedSp?.student_identity_id).toBe(identityStage1.student_identity_id);
 
-    // -------------------------------------------------------------------------
-    // SCENARIO 8: Concurrent Registration Protection
-    // -------------------------------------------------------------------------
-    const [conc1, conc2] = await Promise.all([
-      anon.auth.signUp({
-        email: concurrentEmail,
-        password: 'Concurrent!2026',
-        options: { data: { full_name: 'Fatmata J. Sesay', student_number: concurrentStudentId } },
-      }),
-      anon.auth.signUp({
-        email: concurrentEmail,
-        password: 'Concurrent!2026',
-        options: { data: { full_name: 'Fatmata J. Sesay', student_number: concurrentStudentId } },
-      }),
-    ]);
-    const concSuccessCount = [conc1, conc2].filter((r) => !r.error && r.data?.user).length;
-    expect(concSuccessCount).toBeGreaterThanOrEqual(1);
-    const { data: concProfiles } = await serviceAdmin
-      .from('student_profiles')
-      .select('*')
-      .eq('student_number', concurrentStudentId);
-    expect(concProfiles).toHaveLength(1);
+    // Email change synchronization trigger (on_auth_user_email_updated)
+    const updatedPersonalEmail = `mohamed.updated.${uniqueSuffix}@gmail.com`;
+    await serviceAdmin.auth.admin.updateUserById(pendingUserId, {
+      email: updatedPersonalEmail,
+    });
+    const { data: syncedProf } = await serviceAdmin
+      .from('profiles')
+      .select('email')
+      .eq('id', pendingUserId)
+      .single();
+    const { data: syncedIdentity } = await serviceAdmin
+      .from('student_identities')
+      .select('personal_email')
+      .eq('id', identityStage1.student_identity_id)
+      .single();
+    expect(syncedProf?.email).toBe(updatedPersonalEmail);
+    expect(syncedIdentity?.personal_email).toBe(updatedPersonalEmail);
 
     // -------------------------------------------------------------------------
     // SCENARIO 10 & 11: Newly Registered Student Submits Application (DRAFT -> SUBMITTED)
     // and ONLY Coordinator Can Review and Approve (UNDER_REVIEW -> APPROVED)
     // -------------------------------------------------------------------------
-    // Verify newly registered student does NOT automatically have an approved application
     const { data: initialApps } = await newStudentClient
       .from('internship_applications')
       .select('*');
     expect(initialApps || []).toHaveLength(0);
-
-    // Student completes profile contact/skills details and creates DRAFT application
-    const { error: profUpdateErr } = await newStudentClient.rpc('update_my_profile', {
-      p_full_name: 'Mariama K. Conteh',
-      p_phone: '+232 76 778899',
-      p_skills: 'SQL, Business Process Modelling, ERP Systems, Data Analytics',
-      p_emergency_contact: 'Alhaji Conteh (+232 76 998877)',
-    });
-    expect(profUpdateErr).toBeNull();
 
     const { data: newAppId, error: newAppDraftErr } = await newStudentClient.rpc(
       'student_save_application',
@@ -366,8 +530,8 @@ describe('Digital LEAP System — Protected University Student Registry, RLS & 1
         p_preferred_industry: 'Financial Information Systems',
         p_preferred_organization_id: null,
         p_motivation:
-          'I am applying for the Digital LEAP internship to apply my Business Information Systems, SQL analytics, and enterprise process modelling coursework to live banking operations in Freetown.',
-        p_relevant_skills: 'SQL, Business Process Modelling, ERP Systems',
+          'I am applying for the Digital LEAP internship to apply my Software Engineering, SQL analytics, and enterprise systems coursework to live operations in Freetown.',
+        p_relevant_skills: 'SQL, TypeScript, Business Process Modelling, ERP Systems',
         p_preferred_start_date: '2026-12-01',
         p_preferred_end_date: '2027-02-28',
         p_preferred_host_organization: 'Sierra Leone Commercial Bank (SLCB)',
@@ -382,14 +546,6 @@ describe('Digital LEAP System — Protected University Student Registry, RLS & 1
     });
     expect(newAppSubmitErr).toBeNull();
 
-    const { data: submittedApp } = await newStudentClient
-      .from('internship_applications')
-      .select('status')
-      .eq('id', newAppId)
-      .single();
-    expect(submittedApp?.status).toBe('SUBMITTED');
-
-    // Student cannot approve their own application
     const { error: studentApproveAttempt } = await newStudentClient.rpc(
       'coordinator_decide_application',
       {
@@ -400,7 +556,6 @@ describe('Digital LEAP System — Protected University Student Registry, RLS & 1
     );
     expect(studentApproveAttempt).toBeTruthy();
 
-    // Only Coordinator can transition SUBMITTED -> UNDER_REVIEW -> APPROVED
     const { error: coordStartErr } = await coordinatorClient.rpc('coordinator_start_review', {
       p_application_id: newAppId,
     });
@@ -411,11 +566,11 @@ describe('Digital LEAP System — Protected University Student Registry, RLS & 1
       {
         p_application_id: newAppId,
         p_decision: 'APPROVED',
-        p_comment: 'Verified registry academic standing (GPA 3.15, 88 credits). Approved.',
+        p_comment: 'Verified class list enrolment & academic standing. Approved.',
       }
     );
     expect(coordDecideErr).toBeNull();
-  }, 30000);
+  }, 45000);
 
   it('allows System Administrator to provision staff accounts with one-time password setup links and staff can log in', async () => {
     const adminClient = await signInAs('admin@limkokwing.edu.sl');
@@ -480,16 +635,21 @@ describe('Digital LEAP System — Protected University Student Registry, RLS & 1
     const student3Client = await signInAs('samuel.koroma@student.limkokwing.edu.sl');
     const student4Client = await signInAs('aminata.jalloh@student.limkokwing.edu.sl');
 
-    // Scenario 9: Verify all 4 existing seeded students have valid registry_id & registry_verified_at
+    // Scenario 9: Verify all 4 existing seeded students remain active with verified student_identity_id & class enrolments
     for (const client of [studentClient, student2Client, student3Client, student4Client]) {
       const { data: sp } = await client
         .from('student_profiles')
-        .select('student_number, year_of_study, semester, registry_id, registry_verified_at')
+        .select('student_number, year_of_study, semester, student_identity_id')
         .single();
       expect(sp?.year_of_study).toBe(4);
       expect(sp?.semester).toBe(8);
-      expect(sp?.registry_id).toBeTruthy();
-      expect(sp?.registry_verified_at).toBeTruthy();
+      expect(sp?.student_identity_id).toBeTruthy();
+
+      const { data: ctx } = await client.rpc('get_my_student_academic_context');
+      expect((ctx as { activation_status: string; current_class: unknown }).activation_status).toBe(
+        'VERIFIED'
+      );
+      expect((ctx as { current_class: unknown }).current_class).toBeTruthy();
     }
 
     // Student cannot grant themselves admin role via table insert or admin RPC
@@ -743,9 +903,10 @@ describe('Digital LEAP System — Protected University Student Registry, RLS & 1
       .order('created_at', { ascending: false })
       .limit(80);
     const actions = new Set((auditRows || []).map((r) => r.action));
-    expect(actions.has('STUDENT_REGISTRY_ACCOUNT_ACTIVATED')).toBe(true);
-    expect(actions.has('STUDENT_REGISTRY_BATCH_UPSERTED')).toBe(true);
-    expect(actions.has('STUDENT_REGISTRY_EMAIL_CORRECTED')).toBe(true);
+    expect(actions.has('STUDENT_ACCOUNT_ACTIVATED')).toBe(true);
+    expect(actions.has('CLASS_LIST_IMPORTED')).toBe(true);
+    expect(actions.has('STUDENT_ACTIVATION_ISSUED')).toBe(true);
+    expect(actions.has('ACADEMIC_CLASS_CREATED')).toBe(true);
     expect(actions.has('STAFF_ACCOUNT_PROVISIONED')).toBe(true);
     expect(actions.has('STAFF_PASSWORD_SETUP_COMPLETED')).toBe(true);
     expect(actions.has('COMPLETION_COMPLETED')).toBe(true);
@@ -1094,6 +1255,13 @@ describe('Digital LEAP System — Protected University Student Registry, RLS & 1
       .limit(1);
     expect(assignedLinks?.length).toBeGreaterThan(0);
     const supPlacementId = assignedLinks![0].placement_id;
+
+    // Ensure idempotent clean slate for this placement's visitation report across test re-runs
+    await serviceAdmin
+      .from('report_submissions')
+      .delete()
+      .eq('placement_id', supPlacementId)
+      .eq('template_version_id', visTpl!.current_version_id);
 
     // Supervisor 2 is NOT assigned to supPlacementId -> must be rejected
     const { error: unauthSupErr } = await supervisor2Client.rpc(

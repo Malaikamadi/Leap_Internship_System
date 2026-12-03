@@ -88,9 +88,9 @@ The frontend does not hold privileged database credentials. Access checks must b
 
 | Role | Responsibilities | Account creation |
 | --- | --- | --- |
-| Student | Profile, applications, preferred host, status tracking, reports, feedback | Self-registration |
-| LEAP Coordinator | Eligibility review, application decisions, placement and supervisor assignment | Administrator-provisioned |
-| Academic Supervisor | Assigned students, progress review, feedback, authorized assessments | Administrator-provisioned |
+| Student | Profile, applications, preferred host, status tracking, reports, feedback | Class-list verified activation (personal email + single-use invite/code) |
+| LEAP Coordinator | Class setup & supervisor allocation, eligibility review, application decisions, placement and supervisor assignment | Administrator-provisioned |
+| Academic Supervisor | Class list upload & student activation issuance, assigned interns, progress review, feedback, authorized assessments | Administrator-provisioned |
 | Host Organization Representative | Placement confirmation, workplace evaluation and relevant concerns, if enabled | Administrator-provisioned |
 | University Management | Authorized aggregate statistics and reports | Administrator-provisioned |
 | System Administrator | User accounts, roles, settings, audit review | Protected initial provisioning and administration |
@@ -146,12 +146,12 @@ All roles use **one shared login page**. After authentication, users are directe
 
 ### 1. Registration and application
 
-1. Student creates an account and verifies their email where configured.
-2. Student completes their profile and submits an internship application.
-3. The student may enter any preferred host organization by name.
-4. Coordinator reviews eligibility and application details.
-5. Coordinator approves, rejects, or requests corrections.
-6. The system records the decision and notifies the student.
+1. LEAP Coordinator creates academic classes and assigns Academic Supervisors to each class.
+2. Assigned Academic Supervisor uploads/verifies official class lists (Excel `.xlsx` or CSV `.csv`) and issues Option A invitation links or Option B one-time activation codes.
+3. Student activates their account using any valid personal email address, their Student ID, and their single-use activation credential, verifying email ownership where configured.
+4. Student completes their personal profile (residential address, phone, career interests, skills, CV upload) and submits an internship application.
+5. The student may enter any preferred host organization by name.
+6. Coordinator reviews eligibility and application details, approves, rejects, or requests corrections, and records the decision with notifications.
 
 **Application states:** `DRAFT`, `SUBMITTED`, `UNDER_REVIEW`, `CORRECTION_REQUIRED`, `APPROVED`, `REJECTED`.
 
@@ -198,14 +198,15 @@ Grading weights, passing thresholds, and mandatory report requirements are **not
 | --- | --- | --- |
 | `/` | Public | Landing page |
 | `/login` | Public | Shared login |
-| `/register` | Public | Student self-registration |
-| `/forgot-password` | Public | Password recovery |
-| `/student/*` | Student | Dashboard, profile, applications, placement, reports |
-| `/coordinator/*` | Coordinator | Reviews, placements, supervisors, reporting |
-| `/supervisor/*` | Supervisor | Assigned students, reports, assessments |
-| `/host/*` | Host representative | Placements, confirmations, evaluations |
-| `/management/*` | Management | Aggregate dashboards and reports |
-| `/admin/*` | Administrator | Users, roles, settings, audit logs |
+| `/register` | Public | Student account activation (personal email + invitation/code) |
+| `/reset-password` | Public (recovery session) | Password recovery & reset |
+| `/setup-password` | Public (invite token) | Staff invitation password setup |
+| `/app/student/*` | Student | Dashboard, profile, applications, placement, reports, completion |
+| `/app/coordinator/*` | Coordinator | Academic classes, reviews, placements, supervisors, reporting, templates |
+| `/app/supervisor/*` | Supervisor | My classes & class lists, assigned students, reports, visitation, assessments |
+| `/app/host/*` | Host representative | Placements, confirmations, evaluations |
+| `/app/management/*` | Management | Aggregate dashboards and institutional reports |
+| `/app/admin/*` | Administrator | Accounts & roles, settings, audit logs |
 
 Actual route names should be reconciled with the repository before treating this table as an implementation reference.
 
@@ -216,7 +217,8 @@ The proposed normalized PostgreSQL schema contains these core entities:
 | Area | Tables |
 | --- | --- |
 | Identity and access | `profiles`, `roles`, `permissions`, `user_roles`, `role_permissions` |
-| People and hosts | `student_profiles`, `supervisor_profiles`, `host_organizations`, `host_representatives` |
+| Classes and verification | `academic_classes`, `class_supervisor_assignments`, `student_identities`, `class_enrolments`, `class_list_imports`, `class_list_import_errors`, `private.student_activation_tokens`, `private.student_activation_attempts` |
+| People and hosts | `student_profiles`, `academic_supervisors`, `host_organizations`, `host_representatives` |
 | Applications | `applications`, `application_reviews` |
 | Placements | `opportunities`, `placements`, `supervisor_assignments` |
 | Progress | `progress_reports`, `report_feedback` |

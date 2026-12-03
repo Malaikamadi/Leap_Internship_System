@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '../contexts/AuthContext';
@@ -11,6 +11,7 @@ import {
   generateOfficialReportPdf,
   normalizeCareerFairData,
 } from '../lib/reportPdf';
+import { parseCsvText, parseClassListFile } from '../lib/classListImport';
 import { ReportTemplateVersionRow } from '../types/database';
 
 function renderWithRoute(initialRoute = '/') {
@@ -87,16 +88,53 @@ describe('Digital LEAP Internship Management System — Public UI, Login & Regis
     expect(screen.queryByText('admin@limkokwing.edu.sl')).not.toBeInTheDocument();
   });
 
-  it('renders the student self-registration page at /register with required fields', () => {
+  it('renders the redesigned personal-email student activation page at /register and reset-password at /reset-password', () => {
     renderWithRoute('/register');
     expect(
       screen.getByRole('heading', { name: /Create Student Account/i })
     ).toBeInTheDocument();
-    expect(screen.getByLabelText(/Full Name/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Student ID/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/University Email Address/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Personal Email Address/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Activation Code/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/^Password/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Confirm Password/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/University Email Address/i)).not.toBeInTheDocument();
+
+    cleanup();
+    renderWithRoute('/register?invite=sample-invite-token-123');
+    expect(screen.getByText(/Activation invitation link detected/i)).toBeInTheDocument();
+
+    cleanup();
+    renderWithRoute('/reset-password');
+    expect(
+      screen.getByRole('heading', { name: /Reset Your Password/i })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/^New Password/i)).toBeInTheDocument();
+  });
+
+  it('validates class list CSV parsing, blank personal emails, duplicate IDs, and malformed rows', async () => {
+    const csvContent = [
+      'Student ID,Full Name,Personal Email',
+      'luct-sl-2026-0011,Mariama Conteh,mariama.conteh@gmail.com',
+      'LUCT-SL-2026-0012,Ibrahim Kamara,',
+      'bad,Short,not-an-email',
+      'LUCT-SL-2026-0011,Duplicate Row,dup@yahoo.com',
+    ].join('\n');
+
+    const parsedMatrix = parseCsvText(csvContent);
+    expect(parsedMatrix).toHaveLength(5);
+
+    const file = new File([csvContent], 'bsc-se-year4.csv', { type: 'text/csv' });
+    const res = await parseClassListFile(file);
+    expect(res.error).toBeUndefined();
+    expect(res.ok).toBe(true);
+    expect(res.fileType).toBe('CSV');
+    expect(res.validCount).toBe(2);
+    expect(res.invalidCount).toBe(2);
+    expect(res.rows[0].student_number).toBe('LUCT-SL-2026-0011');
+    expect(res.rows[1].personal_email).toBe('');
+    expect(res.rows[2].clientValid).toBe(false);
+    expect(res.rows[3].clientError).toMatch(/Duplicate Student ID/i);
   });
 
   it('renders status badges for all workflow states', () => {
