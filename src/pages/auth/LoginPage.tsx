@@ -143,7 +143,11 @@ export const LoginPage: React.FC = () => {
       <div className="flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-8 leap-geo-grid">
         <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 rounded-lg border border-slate-200/90 bg-white shadow-xl shadow-[#002B49]/[0.06] overflow-hidden leap-page-enter">
           {/* Left Institutional Brand Panel — Tech-University Animated Orbital Panel */}
-          <div className="lg:col-span-5 bg-gradient-to-br from-[#00182b] via-[#002B49] to-[#02223a] leap-geo-grid-dark text-white p-7 sm:p-8 flex flex-col justify-between relative overflow-hidden">
+          <div className="lg:col-span-5 bg-[#002B49] bg-gradient-to-br from-[#00182b] via-[#002B49] to-[#02223a] text-white p-7 sm:p-8 flex flex-col justify-between relative overflow-hidden">
+            <div
+              className="pointer-events-none absolute inset-0 leap-geo-grid-dark"
+              aria-hidden="true"
+            />
             {/* Subtle Animated Scan Beam */}
             <div
               className="pointer-events-none absolute inset-x-0 top-0 h-24 leap-scan-line"

@@ -317,7 +317,8 @@ export const StudentDashboard: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Compact Institutional Student Identity Band with Animated Orbital Accent */}
-      <div className="relative overflow-hidden rounded-lg bg-gradient-to-r from-[#001b30] via-[#002B49] to-[#02243d] leap-geo-grid-dark text-white p-5 sm:p-6 border border-[#001a2e] leap-stagger-1">
+      <div className="relative overflow-hidden rounded-lg bg-[#002B49] bg-gradient-to-r from-[#001b30] via-[#002B49] to-[#02243d] text-white p-5 sm:p-6 border border-[#001a2e] leap-stagger-1">
+        <div className="pointer-events-none absolute inset-0 leap-geo-grid-dark" aria-hidden="true" />
         <MiniTechOrbital className="absolute -right-12 -top-12 h-52 w-52 opacity-55" />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-2 min-w-0">
