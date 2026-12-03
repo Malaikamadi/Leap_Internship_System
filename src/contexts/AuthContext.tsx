@@ -17,11 +17,13 @@ interface AuthContextType {
   activeRole: AppRole | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  isPasswordRecovery: boolean;
   authError: string | null;
   signIn: (email: string, password: string) => Promise<SignInResult>;
   signOut: () => Promise<void>;
   setActiveRole: (role: AppRole) => boolean;
   refreshProfile: () => Promise<void>;
+  clearPasswordRecovery: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -54,6 +56,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [activeRole, setActiveRoleState] = useState<AppRole | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.location.hash.includes('type=recovery') ||
+      window.location.search.includes('type=recovery') ||
+      window.location.pathname === '/reset-password'
+    );
+  });
   const [authError, setAuthError] = useState<string | null>(null);
 
   const loadUserContext = useCallback(async (activeSession: Session | null) => {
@@ -76,7 +86,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setRoles([]);
       setActiveRoleState(null);
       setAuthError(
-        'Email not confirmed. Please click the verification link sent to your university email before signing in.'
+        'Email not confirmed. Please click the verification link sent to your email address before signing in.'
       );
       setIsLoading(false);
       return { profile: null, assignedRoles: [] as AppRole[] };
@@ -137,10 +147,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (mounted) {
-        loadUserContext(nextSession);
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!mounted) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true);
       }
+      loadUserContext(nextSession);
     });
 
     return () => {
@@ -234,11 +246,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         activeRole,
         isAuthenticated: Boolean(session && user && activeRole),
         isLoading,
+        isPasswordRecovery,
         authError,
         signIn,
         signOut,
         setActiveRole,
         refreshProfile,
+        clearPasswordRecovery: () => setIsPasswordRecovery(false),
       }}
     >
       {children}

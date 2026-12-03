@@ -26,7 +26,7 @@ export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const state = (location.state as LocationState) || {};
-  const { signIn, isAuthenticated, activeRole, authError } = useAuth();
+  const { signIn, isAuthenticated, isPasswordRecovery, activeRole, authError } = useAuth();
 
   const [email, setEmail] = useState(state.registeredEmail || '');
   const [password, setPassword] = useState('');
@@ -42,12 +42,11 @@ export const LoginPage: React.FC = () => {
   const handleResendConfirmation = async () => {
     const trimmed = email.trim().toLowerCase();
     if (!trimmed) {
-      setError('Enter your university email address above to resend the verification email.');
+      setError('Enter your registered email address above to resend the verification email.');
       return;
     }
     setResendingConfirm(true);
     setError(null);
-    await supabase.rpc('refresh_student_verification_expiry', { p_email: trimmed });
     const { error: resendErr } = await supabase.auth.resend({
       type: 'signup',
       email: trimmed,
@@ -64,10 +63,14 @@ export const LoginPage: React.FC = () => {
   };
 
   useEffect(() => {
+    if (isPasswordRecovery) {
+      navigate('/reset-password', { replace: true });
+      return;
+    }
     if (isAuthenticated && activeRole) {
       navigate(ROLE_HOME_PATH[activeRole], { replace: true });
     }
-  }, [isAuthenticated, activeRole, navigate]);
+  }, [isAuthenticated, isPasswordRecovery, activeRole, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,7 +105,7 @@ export const LoginPage: React.FC = () => {
 
     setSubmitting(true);
     const { error: resetErr } = await supabase.auth.resetPasswordForEmail(trimmed, {
-      redirectTo: `${window.location.origin}/login`,
+      redirectTo: `${window.location.origin}/reset-password`,
     });
     setSubmitting(false);
 
@@ -278,7 +281,7 @@ export const LoginPage: React.FC = () => {
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="name@limkokwing.edu.sl"
+                      placeholder="yourname@gmail.com or staff@limkokwing.edu.sl"
                       className="block w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#002B49] focus:ring-2 focus:ring-[#002B49]/15 transition-colors"
                     />
                   </div>
@@ -344,7 +347,7 @@ export const LoginPage: React.FC = () => {
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="name@limkokwing.edu.sl"
+                      placeholder="yourname@gmail.com or staff@limkokwing.edu.sl"
                       className="block w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#002B49] focus:ring-2 focus:ring-[#002B49]/15 transition-colors"
                     />
                   </div>

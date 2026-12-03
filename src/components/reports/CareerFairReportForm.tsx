@@ -193,7 +193,7 @@ export const CareerFairReportForm: React.FC<CareerFairReportFormProps> = ({
             </h4>
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
               <Lock className="h-3 w-3 text-teal-700" />
-              <span>Auto-populated from verified University Student Registry (read-only)</span>
+              <span>Auto-populated from verified student academic record (read-only)</span>
             </span>
           </div>
 

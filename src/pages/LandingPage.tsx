@@ -164,11 +164,11 @@ export const LandingPage: React.FC = () => {
   const processSteps = [
     {
       step: '01',
-      title: 'Registry Verification & Application',
+      title: 'Class Verification & Application',
       processRef: 'STAGE 01',
-      states: 'APPLICATION → APPROVAL',
+      states: 'ACTIVATION → APPROVAL',
       description:
-        'Students verify their Student ID against official university records, complete their academic profile, and submit an internship application for coordinator review.',
+        'Students activate accounts using supervisor-verified class lists and personal email addresses, complete their profile, and submit an internship application.',
       icon: FileText,
     },
     {
@@ -209,9 +209,9 @@ export const LandingPage: React.FC = () => {
     },
     {
       num: '02',
-      title: 'Protected University Student Registry',
+      title: 'Supervisor-Managed Student Verification',
       description:
-        'Student self-registration verifies Student ID and institutional email against official Registrar records, populating authoritative Faculty, Programme, Year, and GPA standing automatically.',
+        'Assigned academic supervisors upload official class lists so verified students activate accounts with personal emails and authoritative Faculty, Programme, Level, and Class records.',
     },
     {
       num: '03',
@@ -270,11 +270,11 @@ export const LandingPage: React.FC = () => {
     {
       code: 'ROLE // 06',
       role: 'System Administrator',
-      scope: 'Identity, Registry & Audit Governance',
+      scope: 'Identity, Roles & Audit Governance',
       portal: '/app/admin',
       icon: ShieldCheck,
       summary:
-        'Provision staff accounts via one-time setup links, manage the University Student Registry, administer multi-role access, tune policy thresholds, and inspect immutable audit logs.',
+        'Provision staff accounts via one-time setup links, administer multi-role access, tune policy thresholds, and inspect immutable audit logs.',
     },
   ];
 

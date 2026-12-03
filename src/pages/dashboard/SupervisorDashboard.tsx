@@ -121,6 +121,11 @@ export const SupervisorDashboard: React.FC = () => {
               <RefreshCw className="h-3.5 w-3.5" />
               <span>Refresh</span>
             </Button>
+            <Link to="/app/supervisor/classes">
+              <Button variant="outline" size="sm">
+                My Classes
+              </Button>
+            </Link>
             <Link to="/app/supervisor/reports">
               <Button variant="primary" size="sm">
                 Review Reports ({awaitingReview.length})
@@ -192,6 +197,11 @@ export const SupervisorDashboard: React.FC = () => {
                 Progress Reports Awaiting Your Review ({awaitingReview.length})
               </h3>
             </div>
+            <Link to="/app/supervisor/classes">
+              <Button variant="outline" size="sm">
+                My Classes
+              </Button>
+            </Link>
             <Link to="/app/supervisor/reports">
               <Button variant="primary" size="sm">
                 <span>Open Review Studio</span>
@@ -304,7 +314,12 @@ export const SupervisorDashboard: React.FC = () => {
                         </td>
                         <td className="px-4 py-3 text-right">
                           <div className="inline-flex items-center gap-1.5">
-                            <Link to="/app/supervisor/reports">
+                            <Link to="/app/supervisor/classes">
+              <Button variant="outline" size="sm">
+                My Classes
+              </Button>
+            </Link>
+            <Link to="/app/supervisor/reports">
                               <Button variant="outline" size="sm">
                                 Reports
                               </Button>

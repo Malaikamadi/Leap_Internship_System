@@ -4,15 +4,12 @@ import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { AppRole, ROLE_LABELS, UserProfile } from '../../types/auth';
 import {
-  EnrollmentStatus,
   HostOrganizationRow,
-  StudentRegistryRecord,
   UserRoleRow,
 } from '../../types/database';
 import { Card, CardHeader, CardTitle } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { PageHeader } from '../../components/ui/PageHeader';
-import { StatusBadge } from '../../components/ui/StatusBadge';
 import { TableSkeleton } from '../../components/ui/Skeleton';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import {
@@ -20,13 +17,10 @@ import {
   Search,
   CheckCircle2,
   XCircle,
-  Plus,
   X,
   AlertCircle,
   UserPlus,
   Link2,
-  GraduationCap,
-  MailCheck,
   RefreshCw,
 } from 'lucide-react';
 
@@ -56,7 +50,7 @@ interface ProvisionResult {
   setup_path: string;
 }
 
-type AdminTab = 'accounts' | 'registry' | 'provision';
+type AdminTab = 'accounts' | 'provision';
 
 export const AdminUsersPage: React.FC = () => {
   const { user: currentUser, refreshProfile } = useAuth();
@@ -65,9 +59,7 @@ export const AdminUsersPage: React.FC = () => {
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
   const [userRoles, setUserRoles] = useState<UserRoleRow[]>([]);
   const [organizations, setOrganizations] = useState<HostOrganizationRow[]>([]);
-  const [registryRecords, setRegistryRecords] = useState<StudentRegistryRecord[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [registrySearch, setRegistrySearch] = useState('');
   const [roleSelections, setRoleSelections] = useState<Record<string, AppRole>>({});
   const [pendingDeactivate, setPendingDeactivate] = useState<UserProfile | null>(null);
 
@@ -87,38 +79,17 @@ export const AdminUsersPage: React.FC = () => {
   const [provJobTitle, setProvJobTitle] = useState('');
   const [provisionedInvite, setProvisionedInvite] = useState<ProvisionResult | null>(null);
 
-  // University Student Registry Upsert & Email Recovery state
-  const [regStudentId, setRegStudentId] = useState('');
-  const [regEmail, setRegEmail] = useState('');
-  const [regFullName, setRegFullName] = useState('');
-  const [regFaculty, setRegFaculty] = useState(
-    'Faculty of Information & Communication Technology'
-  );
-  const [regProgramme, setRegProgramme] = useState(
-    'BSc (Hons) in Software Engineering with Multimedia'
-  );
-  const [regYear, setRegYear] = useState<number>(4);
-  const [regSemester, setRegSemester] = useState<number>(8);
-  const [regGpa, setRegGpa] = useState<number>(3.5);
-  const [regCredits, setRegCredits] = useState<number>(90);
-  const [regStatus, setRegStatus] = useState<EnrollmentStatus>('ENROLLED');
-
-  const [corrStudentId, setCorrStudentId] = useState('');
-  const [corrNewEmail, setCorrNewEmail] = useState('');
-  const [corrReason, setCorrReason] = useState('');
-
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
-    const [{ data: profRows }, { data: roleRows }, { data: orgRows }, { data: regData }] =
+    const [{ data: profRows }, { data: roleRows }, { data: orgRows }] =
       await Promise.all([
         supabase.from('profiles').select('*').order('full_name', { ascending: true }),
         supabase.from('user_roles').select('*'),
         supabase.from('host_organizations').select('*').order('name', { ascending: true }),
-        supabase.rpc('admin_list_student_registry', { p_search: null }),
       ]);
 
     const profList = (profRows || []) as UserProfile[];
@@ -126,7 +97,6 @@ export const AdminUsersPage: React.FC = () => {
     setProfiles(profList);
     setUserRoles((roleRows || []) as UserRoleRow[]);
     setOrganizations(orgList);
-    setRegistryRecords((regData as StudentRegistryRecord[]) || []);
 
     if (orgList.length > 0 && !provOrgId) {
       setProvOrgId(orgList[0].id);
@@ -188,68 +158,6 @@ export const AdminUsersPage: React.FC = () => {
     setSuccess(
       `Provisioned ${ROLE_LABELS[res.role]} account for ${res.email}. A secure password-setup invitation link has been generated.`
     );
-  };
-
-  const handleUpsertRegistryRecord = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setSuccess(null);
-    setProcessing(true);
-
-    const { error: rpcErr } = await supabase.rpc('admin_upsert_student_registry_batch', {
-      p_records: [
-        {
-          student_number: regStudentId.trim().toUpperCase(),
-          institutional_email: regEmail.trim().toLowerCase(),
-          full_name: regFullName.trim(),
-          faculty: regFaculty.trim(),
-          programme: regProgramme.trim(),
-          year_of_study: Number(regYear),
-          semester: Number(regSemester),
-          gpa: Number(regGpa),
-          credits_completed: Number(regCredits),
-          enrollment_status: regStatus,
-          academic_year: '2025/2026',
-        },
-      ],
-    });
-
-    setProcessing(false);
-    if (rpcErr) {
-      setError(rpcErr.message);
-      return;
-    }
-
-    setRegStudentId('');
-    setRegEmail('');
-    setRegFullName('');
-    await loadUsers();
-    setSuccess('University Student Registry record upserted and synchronized.');
-  };
-
-  const handleCorrectRegistryEmail = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setSuccess(null);
-    setProcessing(true);
-
-    const { error: rpcErr } = await supabase.rpc('admin_correct_registry_student_email', {
-      p_student_number: corrStudentId.trim().toUpperCase(),
-      p_new_email: corrNewEmail.trim().toLowerCase(),
-      p_reason: corrReason.trim(),
-    });
-
-    setProcessing(false);
-    if (rpcErr) {
-      setError(rpcErr.message);
-      return;
-    }
-
-    setCorrStudentId('');
-    setCorrNewEmail('');
-    setCorrReason('');
-    await loadUsers();
-    setSuccess('Unclaimed student registry email updated and logged in the system audit trail.');
   };
 
   const executeToggleActive = async (targetUser: UserProfile) => {
@@ -328,28 +236,24 @@ export const AdminUsersPage: React.FC = () => {
     return p.full_name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q);
   });
 
-  const filteredRegistry = registryRecords.filter((rec) => {
-    if (!registrySearch.trim()) return true;
-    const q = registrySearch.toLowerCase();
-    return (
-      rec.student_number.toLowerCase().includes(q) ||
-      rec.full_name.toLowerCase().includes(q) ||
-      rec.institutional_email.toLowerCase().includes(q) ||
-      rec.programme.toLowerCase().includes(q)
-    );
-  });
-
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Identity & Access Governance"
-        title="Accounts, Roles & University Student Registry"
-        description="Administer user accounts, multi-role assignments, protected University Student Registry records, and staff onboarding invitations."
+        title="Accounts & Role Management"
+        description="Administer user accounts, multi-role assignments, and staff onboarding invitations. Student class lists are managed by Academic Coordinators and Supervisors."
         actions={
-          <Button variant="outline" size="sm" onClick={loadUsers}>
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>Refresh Data</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Link to="/app/coordinator/classes">
+              <Button variant="outline" size="sm">
+                <span>View Academic Classes</span>
+              </Button>
+            </Link>
+            <Button variant="outline" size="sm" onClick={loadUsers}>
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Refresh Data</span>
+            </Button>
+          </div>
         }
       />
 
@@ -361,12 +265,6 @@ export const AdminUsersPage: React.FC = () => {
       >
         {[
           { id: 'accounts' as const, label: 'Accounts & Roles', count: profiles.length, icon: Users },
-          {
-            id: 'registry' as const,
-            label: 'Protected Student Registry',
-            count: registryRecords.length,
-            icon: GraduationCap,
-          },
           { id: 'provision' as const, label: 'Provision Staff Account', count: null, icon: UserPlus },
         ].map((tab) => {
           const Icon = tab.icon;
@@ -566,306 +464,7 @@ export const AdminUsersPage: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 2: PROTECTED UNIVERSITY STUDENT REGISTRY */}
-      {activeTab === 'registry' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <Card className="lg:col-span-7">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <GraduationCap className="h-4 w-4 text-teal-700" />
-                  <span>Add / Sync Official Student Registry Record</span>
-                </CardTitle>
-              </CardHeader>
-
-              <form onSubmit={handleUpsertRegistryRecord} className="space-y-3 text-xs">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label htmlFor="reg-stu-id" className="block font-semibold text-slate-700">
-                      Student ID *
-                    </label>
-                    <input
-                      id="reg-stu-id"
-                      type="text"
-                      required
-                      value={regStudentId}
-                      onChange={(e) => setRegStudentId(e.target.value)}
-                      placeholder="LUCT-SL-2024-0901"
-                      className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono uppercase"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="reg-stu-email" className="block font-semibold text-slate-700">
-                      Institutional Email *
-                    </label>
-                    <input
-                      id="reg-stu-email"
-                      type="email"
-                      required
-                      value={regEmail}
-                      onChange={(e) => setRegEmail(e.target.value)}
-                      placeholder="student@student.limkokwing.edu.sl"
-                      className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="reg-stu-name" className="block font-semibold text-slate-700">
-                      Full Name *
-                    </label>
-                    <input
-                      id="reg-stu-name"
-                      type="text"
-                      required
-                      value={regFullName}
-                      onChange={(e) => setRegFullName(e.target.value)}
-                      placeholder="Mariama Conteh"
-                      className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="reg-stu-faculty" className="block font-semibold text-slate-700">
-                      Faculty *
-                    </label>
-                    <input
-                      id="reg-stu-faculty"
-                      type="text"
-                      required
-                      value={regFaculty}
-                      onChange={(e) => setRegFaculty(e.target.value)}
-                      className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="reg-stu-prog" className="block font-semibold text-slate-700">
-                      Programme *
-                    </label>
-                    <input
-                      id="reg-stu-prog"
-                      type="text"
-                      required
-                      value={regProgramme}
-                      onChange={(e) => setRegProgramme(e.target.value)}
-                      className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                  <div>
-                    <label htmlFor="reg-stu-year" className="block font-semibold text-slate-700">
-                      Year
-                    </label>
-                    <input
-                      id="reg-stu-year"
-                      type="number"
-                      min={1}
-                      max={6}
-                      value={regYear}
-                      onChange={(e) => setRegYear(Number(e.target.value))}
-                      className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2 py-1.5"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="reg-stu-sem" className="block font-semibold text-slate-700">
-                      Semester
-                    </label>
-                    <input
-                      id="reg-stu-sem"
-                      type="number"
-                      min={1}
-                      max={12}
-                      value={regSemester}
-                      onChange={(e) => setRegSemester(Number(e.target.value))}
-                      className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2 py-1.5"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="reg-stu-gpa" className="block font-semibold text-slate-700">
-                      GPA
-                    </label>
-                    <input
-                      id="reg-stu-gpa"
-                      type="number"
-                      step="0.01"
-                      min={0}
-                      max={4}
-                      value={regGpa}
-                      onChange={(e) => setRegGpa(Number(e.target.value))}
-                      className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2 py-1.5"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="reg-stu-credits" className="block font-semibold text-slate-700">
-                      Credits
-                    </label>
-                    <input
-                      id="reg-stu-credits"
-                      type="number"
-                      min={0}
-                      value={regCredits}
-                      onChange={(e) => setRegCredits(Number(e.target.value))}
-                      className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2 py-1.5"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="reg-stu-status" className="block font-semibold text-slate-700">
-                      Status
-                    </label>
-                    <select
-                      id="reg-stu-status"
-                      value={regStatus}
-                      onChange={(e) => setRegStatus(e.target.value as EnrollmentStatus)}
-                      className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2 py-1.5"
-                    >
-                      <option value="ENROLLED">ENROLLED</option>
-                      <option value="ON_LEAVE">ON_LEAVE</option>
-                      <option value="SUSPENDED">SUSPENDED</option>
-                      <option value="GRADUATED">GRADUATED</option>
-                      <option value="WITHDRAWN">WITHDRAWN</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="pt-2 flex justify-end">
-                  <Button type="submit" variant="primary" size="sm" isLoading={processing}>
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>Upsert Registry Student</span>
-                  </Button>
-                </div>
-              </form>
-            </Card>
-
-            <Card className="lg:col-span-5 flex flex-col justify-between">
-              <div>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <MailCheck className="h-4 w-4 text-teal-700" />
-                    <span>Registrar Email Correction</span>
-                  </CardTitle>
-                </CardHeader>
-
-                <p className="text-[11px] text-slate-500 mb-3 leading-relaxed">
-                  Correct an institutional email on an unclaimed Student Registry record with an
-                  audited Registrar reason.
-                </p>
-
-                <form id="corr-email-form" onSubmit={handleCorrectRegistryEmail} className="space-y-3 text-xs">
-                  <div>
-                    <label htmlFor="corr-stu-id" className="block font-semibold text-slate-700">
-                      Unclaimed Student ID *
-                    </label>
-                    <input
-                      id="corr-stu-id"
-                      type="text"
-                      required
-                      value={corrStudentId}
-                      onChange={(e) => setCorrStudentId(e.target.value)}
-                      placeholder="LUCT-SL-2024-0901"
-                      className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono uppercase"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="corr-new-email" className="block font-semibold text-slate-700">
-                      Corrected Institutional Email *
-                    </label>
-                    <input
-                      id="corr-new-email"
-                      type="email"
-                      required
-                      value={corrNewEmail}
-                      onChange={(e) => setCorrNewEmail(e.target.value)}
-                      placeholder="corrected@student.limkokwing.edu.sl"
-                      className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="corr-reason" className="block font-semibold text-slate-700">
-                      Audit Reason *
-                    </label>
-                    <input
-                      id="corr-reason"
-                      type="text"
-                      required
-                      value={corrReason}
-                      onChange={(e) => setCorrReason(e.target.value)}
-                      placeholder="Verified student ID card; corrected Registrar typo"
-                      className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5"
-                    />
-                  </div>
-                  <div className="pt-1 flex justify-end">
-                    <Button type="submit" variant="outline" size="sm" isLoading={processing}>
-                      <span>Update Unclaimed Email</span>
-                    </Button>
-                  </div>
-                </form>
-              </div>
-            </Card>
-          </div>
-
-          <Card noPadding className="overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-              <CardTitle>Enrolled Student Registry ({filteredRegistry.length})</CardTitle>
-              <div className="relative w-full sm:w-64">
-                <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-2.5" />
-                <input
-                  type="text"
-                  value={registrySearch}
-                  onChange={(e) => setRegistrySearch(e.target.value)}
-                  placeholder="Filter by ID, name, or email..."
-                  className="w-full rounded-md border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-xs text-slate-900"
-                />
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-slate-700">
-                <thead className="bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                  <tr>
-                    <th className="px-4 py-2.5">Student ID</th>
-                    <th className="px-4 py-2.5">Student & Email</th>
-                    <th className="px-4 py-2.5">Academic Standing</th>
-                    <th className="px-4 py-2.5">Enrollment</th>
-                    <th className="px-4 py-2.5">Claim State</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredRegistry.map((rec) => (
-                    <tr key={rec.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="px-4 py-3 font-mono font-bold text-[#002B49]">
-                        {rec.student_number}
-                      </td>
-                      <td className="px-4 py-3">
-                        <p className="font-semibold text-slate-900">{rec.full_name}</p>
-                        <p className="text-[11px] font-mono text-slate-500">
-                          {rec.institutional_email}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3">
-                        <p className="font-medium text-slate-800">{rec.programme}</p>
-                        <p className="text-[11px] font-mono text-slate-500">
-                          Yr {rec.year_of_study}, Sem {rec.semester} • GPA{' '}
-                          {Number(rec.gpa).toFixed(2)} • {rec.credits_completed} cr
-                        </p>
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge status={rec.enrollment_status} />
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge status={rec.verification_state} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        </div>
-      )}
-
-      {/* TAB 3: PROVISION STAFF ACCOUNT */}
+      {/* TAB 2: PROVISION STAFF ACCOUNT */}
       {activeTab === 'provision' && (
         <Card>
           <CardHeader>

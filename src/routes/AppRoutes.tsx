@@ -10,6 +10,7 @@ import { LandingPage } from '../pages/LandingPage';
 import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
 import { SetupPasswordPage } from '../pages/auth/SetupPasswordPage';
+import { ResetPasswordPage } from '../pages/auth/ResetPasswordPage';
 
 // Dashboards
 import { StudentDashboard } from '../pages/dashboard/StudentDashboard';
@@ -32,11 +33,13 @@ import { CoordinatorPlacementsPage } from '../pages/coordinator/CoordinatorPlace
 import { CoordinatorMonitoringPage } from '../pages/coordinator/CoordinatorMonitoringPage';
 import { CoordinatorTemplatesPage } from '../pages/coordinator/CoordinatorTemplatesPage';
 import { CoordinatorReportsReviewPage } from '../pages/coordinator/CoordinatorReportsReviewPage';
+import { CoordinatorClassesPage } from '../pages/coordinator/CoordinatorClassesPage';
 
 // Supervisor Pages
 import { SupervisorStudentsPage } from '../pages/supervisor/SupervisorStudentsPage';
 import { SupervisorReportsPage } from '../pages/supervisor/SupervisorReportsPage';
 import { SupervisorAssessmentsPage } from '../pages/supervisor/SupervisorAssessmentsPage';
+import { SupervisorClassesPage } from '../pages/supervisor/SupervisorClassesPage';
 
 // Host Pages
 import { HostInternsPage } from '../pages/host/HostInternsPage';
@@ -67,9 +70,10 @@ export const AppRoutes: React.FC = () => {
       {/* Single Login Route */}
       <Route path="/login" element={<LoginPage />} />
 
-      {/* Student Self-Registration & Staff Password Setup Routes */}
+      {/* Student Self-Registration & Password Setup/Reset Routes */}
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/setup-password" element={<SetupPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
 
       {/* Protected Workspace Routes */}
       <Route
@@ -181,6 +185,14 @@ export const AppRoutes: React.FC = () => {
             </RoleGuard>
           }
         />
+        <Route
+          path="coordinator/classes"
+          element={
+            <RoleGuard allowedRoles={['coordinator', 'admin']}>
+              <CoordinatorClassesPage />
+            </RoleGuard>
+          }
+        />
 
         {/* Academic Supervisor Workspace */}
         <Route
@@ -196,6 +208,14 @@ export const AppRoutes: React.FC = () => {
           element={
             <RoleGuard allowedRoles={['supervisor']}>
               <SupervisorStudentsPage />
+            </RoleGuard>
+          }
+        />
+        <Route
+          path="supervisor/classes"
+          element={
+            <RoleGuard allowedRoles={['supervisor']}>
+              <SupervisorClassesPage />
             </RoleGuard>
           }
         />

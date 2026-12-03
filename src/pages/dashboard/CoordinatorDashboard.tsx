@@ -153,6 +153,11 @@ export const CoordinatorDashboard: React.FC = () => {
               <RefreshCw className="h-3.5 w-3.5" />
               <span>Refresh</span>
             </Button>
+            <Link to="/app/coordinator/classes">
+              <Button variant="outline" size="sm">
+                Academic Classes
+              </Button>
+            </Link>
             <Link to="/app/coordinator/applications">
               <Button variant="primary" size="sm">
                 Review Queue ({summary?.pending_reviews ?? 0})
@@ -324,7 +329,12 @@ export const CoordinatorDashboard: React.FC = () => {
                         <StatusBadge status={app.status} />
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Link to="/app/coordinator/applications">
+                        <Link to="/app/coordinator/classes">
+              <Button variant="outline" size="sm">
+                Academic Classes
+              </Button>
+            </Link>
+            <Link to="/app/coordinator/applications">
                           <Button variant="outline" size="sm">
                             Review
                           </Button>

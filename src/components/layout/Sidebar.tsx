@@ -77,6 +77,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {
             label: 'Intake & Matching',
             items: [
+              { name: 'Academic Classes', to: '/app/coordinator/classes', icon: FolderKanban },
               { name: 'Application Reviews', to: '/app/coordinator/applications', icon: FileText },
               { name: 'Hosts & Opportunities', to: '/app/coordinator/opportunities', icon: Building2 },
               { name: 'Placements & Supervisors', to: '/app/coordinator/placements', icon: Users },
@@ -101,6 +102,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {
             label: 'Academic Supervision',
             items: [
+              { name: 'My Classes & Lists', to: '/app/supervisor/classes', icon: FolderKanban },
               { name: 'Assigned Students', to: '/app/supervisor/students', icon: Users },
               { name: 'Reports & Visitation', to: '/app/supervisor/reports', icon: ClipboardList },
               { name: 'Reports Hub', to: '/app/reports', icon: FolderKanban },
@@ -143,7 +145,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {
             label: 'Identity & Governance',
             items: [
-              { name: 'Accounts, Roles & Registry', to: '/app/admin/users', icon: Users },
+              { name: 'Accounts & Roles', to: '/app/admin/users', icon: Users },
+              { name: 'Academic Classes', to: '/app/coordinator/classes', icon: FolderKanban },
               { name: 'Policy Settings', to: '/app/admin/settings', icon: Settings },
               { name: 'Security Audit Logs', to: '/app/admin/audit', icon: ShieldCheck },
               { name: 'Report Templates', to: '/app/coordinator/templates', icon: FileText },

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { UserProfile, ROLE_LABELS, AppRole } from '../../types/auth';
-import { UserRoleRow, AuditLogRow, StudentRegistryRecord } from '../../types/database';
+import { UserRoleRow, AuditLogRow } from '../../types/database';
 import { Card, CardHeader, CardTitle } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -25,26 +25,34 @@ export const AdminDashboard: React.FC = () => {
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
   const [userRoles, setUserRoles] = useState<UserRoleRow[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogRow[]>([]);
-  const [registryRecords, setRegistryRecords] = useState<StudentRegistryRecord[]>([]);
+  const [classCount, setClassCount] = useState<number>(0);
+  const [studentIdentityCount, setStudentIdentityCount] = useState<number>(0);
 
   const loadAdminOverview = useCallback(async () => {
     setLoading(true);
-    const [{ data: profRows }, { data: roleRows }, { data: logRows }, { data: regRows }] =
-      await Promise.all([
-        supabase.from('profiles').select('*').order('created_at', { ascending: false }),
-        supabase.from('user_roles').select('*'),
-        supabase
-          .from('audit_logs')
-          .select('*')
-          .order('created_at', { ascending: false })
-          .limit(12),
-        supabase.rpc('admin_list_student_registry', { p_search: null }),
-      ]);
+    const [
+      { data: profRows },
+      { data: roleRows },
+      { data: logRows },
+      { count: clsCount },
+      { count: stuCount },
+    ] = await Promise.all([
+      supabase.from('profiles').select('*').order('created_at', { ascending: false }),
+      supabase.from('user_roles').select('*'),
+      supabase
+        .from('audit_logs')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(12),
+      supabase.from('academic_classes').select('id', { count: 'exact', head: true }),
+      supabase.from('student_identities').select('id', { count: 'exact', head: true }),
+    ]);
 
     setProfiles((profRows || []) as UserProfile[]);
     setUserRoles((roleRows || []) as UserRoleRow[]);
     setAuditLogs((logRows || []) as AuditLogRow[]);
-    setRegistryRecords((regRows as StudentRegistryRecord[]) || []);
+    setClassCount(clsCount || 0);
+    setStudentIdentityCount(stuCount || 0);
     setLoading(false);
   }, []);
 
@@ -58,10 +66,6 @@ export const AdminDashboard: React.FC = () => {
 
   const activeCount = profiles.filter((p) => p.is_active).length;
   const disabledCount = profiles.filter((p) => !p.is_active).length;
-  const claimedRegistry = registryRecords.filter((r) => r.verification_state === 'CLAIMED').length;
-  const unclaimedRegistry = registryRecords.filter(
-    (r) => r.verification_state !== 'CLAIMED'
-  ).length;
 
   const roleCounts: Record<AppRole, number> = {
     student: 0,
@@ -84,7 +88,7 @@ export const AdminDashboard: React.FC = () => {
       <PageHeader
         eyebrow="ICT Administration & Governance"
         title="System Administrator Console"
-        description="Provision staff accounts, administer the protected University Student Registry, govern multi-role access, configure policies, and inspect immutable audit logs."
+        description="Provision staff accounts, inspect academic class verification records, govern multi-role access, configure policies, and inspect immutable audit logs."
         actions={
           <>
             <Button variant="outline" size="sm" onClick={loadAdminOverview}>
@@ -94,7 +98,13 @@ export const AdminDashboard: React.FC = () => {
             <Link to="/app/admin/users">
               <Button variant="primary" size="sm">
                 <UserPlus className="h-3.5 w-3.5" />
-                <span>Users & Student Registry</span>
+                <span>Accounts &amp; Roles</span>
+              </Button>
+            </Link>
+            <Link to="/app/coordinator/classes">
+              <Button variant="outline" size="sm">
+                <GraduationCap className="h-3.5 w-3.5" />
+                <span>Academic Classes</span>
               </Button>
             </Link>
             <Link to="/app/admin/settings">
@@ -126,13 +136,13 @@ export const AdminDashboard: React.FC = () => {
 
         <div className="bg-white p-4">
           <p className="text-[11px] font-bold uppercase tracking-wider text-teal-700">
-            Student Registry Records
+            Academic Classes &amp; Identities
           </p>
           <p className="text-2xl font-bold text-teal-900 mt-1 font-display tabular-nums">
-            {registryRecords.length}
+            {classCount}
           </p>
           <p className="text-[11px] text-slate-500 mt-1 tabular-nums">
-            {claimedRegistry} claimed • {unclaimedRegistry} unclaimed
+            {studentIdentityCount} verified student identities
           </p>
         </div>
 
@@ -167,9 +177,9 @@ export const AdminDashboard: React.FC = () => {
             icon: Users,
           },
           {
-            title: 'Protected Student Registry',
-            desc: `${claimedRegistry} claimed / ${unclaimedRegistry} ready for signup`,
-            to: '/app/admin/users',
+            title: 'Academic Classes & Class Lists',
+            desc: `${classCount} academic classes • ${studentIdentityCount} canonical student records`,
+            to: '/app/coordinator/classes',
             icon: GraduationCap,
           },
           {

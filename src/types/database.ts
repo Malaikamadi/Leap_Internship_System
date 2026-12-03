@@ -631,3 +631,148 @@ export interface ReportingDashboardMetrics {
   career_fair_reports: number;
   supervisor_reports: number;
 }
+
+export type ActivationStatus =
+  | 'NOT_ACTIVATED'
+  | 'INVITATION_ISSUED'
+  | 'PENDING_EMAIL_VERIFICATION'
+  | 'VERIFIED'
+  | 'SUSPENDED';
+
+export type EnrolmentStatus = 'ENROLLED' | 'COMPLETED' | 'WITHDRAWN' | 'DEFERRED';
+
+export interface AcademicClassRow {
+  id: string;
+  class_code: string;
+  class_name: string;
+  faculty: string;
+  department: string | null;
+  programme: string;
+  academic_level: number;
+  semester: number;
+  academic_year: string;
+  class_group: string;
+  status: 'ACTIVE' | 'ARCHIVED';
+  internship_eligible: boolean;
+  created_by: string | null;
+  archived_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ClassSupervisorAssignmentRow {
+  id: string;
+  class_id: string;
+  supervisor_id: string;
+  is_active: boolean;
+  assigned_by: string | null;
+  assigned_at: string;
+  revoked_at: string | null;
+}
+
+export interface StudentIdentityRow {
+  id: string;
+  student_number: string;
+  full_name: string;
+  personal_email: string | null;
+  activation_status: ActivationStatus;
+  auth_user_id: string | null;
+  activated_at: string | null;
+  suspended_at: string | null;
+  legacy_registry_id: string | null;
+  identity_correction_requested: boolean;
+  identity_correction_notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ClassListImportRow {
+  id: string;
+  class_id: string;
+  uploaded_by: string | null;
+  file_name: string;
+  file_type: 'CSV' | 'XLSX' | 'MANUAL';
+  total_rows: number;
+  imported_count: number;
+  skipped_count: number;
+  error_count: number;
+  status: 'COMPLETED' | 'PARTIAL' | 'FAILED';
+  summary: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface ClassListImportErrorRow {
+  id: string;
+  import_id: string;
+  row_number: number;
+  student_number_raw: string | null;
+  full_name_raw: string | null;
+  email_raw: string | null;
+  error_code: string;
+  error_message: string;
+  created_at: string;
+}
+
+export interface ClassRosterMetrics {
+  total_enrolled: number;
+  activated_accounts: number;
+  awaiting_activation: number;
+  awaiting_email_verification: number;
+  suspended_accounts: number;
+  activation_percentage: number;
+  submitted_applications: number;
+  approved_applications: number;
+  assigned_placements: number;
+  outstanding_reports: number;
+  completed_internships: number;
+}
+
+export interface ClassRosterStudentItem {
+  enrolment_id: string;
+  student_identity_id: string;
+  student_number: string;
+  full_name: string;
+  personal_email: string | null;
+  activation_status: ActivationStatus;
+  activated_at: string | null;
+  enrolment_status: EnrolmentStatus;
+  internship_eligible: boolean;
+  identity_correction_requested: boolean;
+  identity_correction_notes: string | null;
+  latest_token_type: 'INVITATION_LINK' | 'ACTIVATION_CODE' | null;
+  latest_token_expires_at: string | null;
+  application_status: ApplicationStatus | null;
+  placement_status: PlacementStatus | null;
+  completion_status: CompletionStatus | null;
+}
+
+export interface ClassRosterResponse {
+  class: AcademicClassRow;
+  metrics: ClassRosterMetrics;
+  roster: ClassRosterStudentItem[];
+}
+
+export interface StudentAcademicContext {
+  student_number: string;
+  full_name: string;
+  activation_status: ActivationStatus;
+  faculty: string;
+  department: string | null;
+  programme: string;
+  academic_level: number;
+  semester: number;
+  academic_year: string | null;
+  current_class: {
+    class_id: string;
+    class_code: string;
+    class_name: string;
+    faculty: string;
+    department: string | null;
+    programme: string;
+    academic_level: number;
+    semester: number;
+    academic_year: string;
+    enrolment_status: EnrolmentStatus;
+    internship_eligible: boolean;
+  } | null;
+}
