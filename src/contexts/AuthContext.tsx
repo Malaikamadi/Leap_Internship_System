@@ -139,11 +139,53 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     let mounted = true;
-    supabase.auth.getSession().then(({ data: { session: initialSession } }) => {
-      if (mounted) {
-        loadUserContext(initialSession);
+    const initSession = async () => {
+      const {
+        data: { session: initialSession },
+      } = await supabase.auth.getSession();
+
+      if (!mounted) return;
+      if (!initialSession?.access_token) {
+        await loadUserContext(null);
+        return;
       }
-    });
+
+      // Verify that the cached session still exists on GoTrue (prevents stale zombie sessions after resets/revocation)
+      const { error: userErr } = await supabase.auth.getUser(initialSession.access_token);
+      if (userErr) {
+        const errCode = ((userErr as { code?: string }).code || '').toLowerCase();
+        const errMsg = (userErr.message || '').toLowerCase();
+        const isAuthRejection =
+          userErr.status === 401 ||
+          userErr.status === 403 ||
+          errCode.includes('session_not_found') ||
+          errCode.includes('user_not_found') ||
+          errMsg.includes('session not found') ||
+          errMsg.includes('invalid jwt');
+
+        if (isAuthRejection) {
+          const { data: refreshed, error: refreshErr } = await supabase.auth.refreshSession();
+          if (refreshErr || !refreshed.session) {
+            await supabase.auth.signOut({ scope: 'local' });
+            if (mounted) {
+              await loadUserContext(null);
+              setAuthError('Your login session has expired or is no longer active. Please sign in again.');
+            }
+            return;
+          }
+          if (mounted) {
+            await loadUserContext(refreshed.session);
+          }
+          return;
+        }
+      }
+
+      if (mounted) {
+        await loadUserContext(initialSession);
+      }
+    };
+
+    void initSession();
 
     const {
       data: { subscription },
@@ -211,7 +253,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: 'local' });
     setSession(null);
     setUser(null);
     setRoles([]);

@@ -208,28 +208,120 @@ export const SupervisorClassesPage: React.FC = () => {
     void loadAssignedClasses();
   }, [loadAssignedClasses]);
 
+  const parseInvokeError = async (
+    fnErr: unknown
+  ): Promise<{ message: string; code?: string; status?: number }> => {
+    const errObj = fnErr as {
+      name?: string;
+      message?: string;
+      context?: Response;
+    };
+
+    if (errObj?.context && typeof errObj.context.json === 'function') {
+      const status = errObj.context.status;
+      try {
+        const cloned = errObj.context.clone ? errObj.context.clone() : errObj.context;
+        const payload = (await cloned.json()) as { error?: string; code?: string };
+        if (payload?.error) {
+          return { message: payload.error, code: payload.code, status };
+        }
+      } catch {
+        // Fallback to plain text/status below
+      }
+      if (status === 401) {
+        return {
+          message:
+            'Your login session is no longer valid on the server. Please sign out and sign back in, then retry.',
+          code: 'SESSION_INVALID',
+          status,
+        };
+      }
+      if (status === 404) {
+        return {
+          message:
+            'The send-student-invitations Edge Function is not deployed or reachable at this Supabase project.',
+          status,
+        };
+      }
+    }
+
+    const rawMsg = errObj?.message || 'Invitation email service request failed.';
+    if (
+      errObj?.name === 'FunctionsFetchError' ||
+      /failed to fetch|failed to send a request/i.test(rawMsg)
+    ) {
+      return {
+        message:
+          'Could not connect to the send-student-invitations Edge Function (network or CORS failure). Confirm Supabase Edge Functions are running locally or deployed on your hosted project.',
+      };
+    }
+
+    return { message: rawMsg };
+  };
+
   const dispatchInvitationEmails = async (
     classId: string,
     mode: 'IMPORT_BATCH' | 'PENDING' | 'RETRY_FAILED' | 'RESEND_EXPIRED' | 'SINGLE',
     studentIdentityIds?: string[]
   ): Promise<InvitationBatchResponse> => {
-    const { data, error: fnErr } = await supabase.functions.invoke('send-student-invitations', {
-      body: {
-        class_id: classId,
-        mode,
-        student_identity_ids: studentIdentityIds || null,
-        origin: window.location.origin,
-      },
-    });
+    const {
+      data: { session: currentSession },
+    } = await supabase.auth.getSession();
+
+    if (!currentSession) {
+      const { data: refreshed, error: refreshErr } = await supabase.auth.refreshSession();
+      if (refreshErr || !refreshed.session) {
+        return {
+          ok: false,
+          attempted: studentIdentityIds?.length || 0,
+          sent: 0,
+          failed: studentIdentityIds?.length || 0,
+          skipped: 0,
+          error: 'No active login session found. Please sign out and sign in again before sending invitations.',
+        };
+      }
+    } else if (
+      currentSession.expires_at &&
+      currentSession.expires_at * 1000 < Date.now() + 60_000
+    ) {
+      await supabase.auth.refreshSession().catch(() => null);
+    }
+
+    const invokeOnce = () =>
+      supabase.functions.invoke('send-student-invitations', {
+        body: {
+          class_id: classId,
+          mode,
+          student_identity_ids: studentIdentityIds || null,
+          origin: window.location.origin,
+        },
+      });
+
+    let { data, error: fnErr } = await invokeOnce();
 
     if (fnErr) {
+      const parsedErr = await parseInvokeError(fnErr);
+      if (parsedErr.status === 401 || parsedErr.code === 'SESSION_INVALID') {
+        const { data: refreshed } = await supabase.auth.refreshSession().catch(() => ({
+          data: { session: null },
+        }));
+        if (refreshed?.session) {
+          const retried = await invokeOnce();
+          data = retried.data;
+          fnErr = retried.error;
+        }
+      }
+    }
+
+    if (fnErr) {
+      const finalErr = await parseInvokeError(fnErr);
       return {
         ok: false,
         attempted: studentIdentityIds?.length || 0,
         sent: 0,
         failed: studentIdentityIds?.length || 0,
         skipped: 0,
-        error: fnErr.message,
+        error: finalErr.message,
       };
     }
 
@@ -299,17 +391,25 @@ export const SupervisorClassesPage: React.FC = () => {
       : [];
 
     let emailNotice = 'No new invitation emails needed.';
+    let emailErrorMsg: string | null = null;
     if (queuedIds.length > 0) {
       const emailRes = await dispatchInvitationEmails(selectedClassId, 'IMPORT_BATCH', queuedIds);
       if (emailRes.error) {
-        emailNotice = `Class import succeeded, but automatic invitation email dispatch failed: ${emailRes.error}. You can retry failed emails below.`;
+        emailErrorMsg = `Class import succeeded, but automatic invitation email dispatch failed: ${emailRes.error}`;
+        emailNotice = 'Use Retry Failed Invitations or Send Pending Invitations after resolving the issue.';
       } else {
         emailNotice = `Automatic invitations: ${emailRes.sent} email(s) sent, ${emailRes.failed} failed, ${emailRes.skipped} skipped.`;
+        if (emailRes.failed > 0) {
+          emailErrorMsg = `${emailRes.failed} invitation email(s) failed delivery. Check the Error / Retry details in the roster below.`;
+        }
       }
     }
 
     setImporting(false);
     setParsePreview(null);
+    if (emailErrorMsg) {
+      setError(emailErrorMsg);
+    }
     setSuccess(
       `Import ${res.status}: ${res.imported_count} added, ${res.skipped_count} duplicate/existing skipped, ${res.error_count} row error(s). ${emailNotice}`
     );
@@ -362,9 +462,15 @@ export const SupervisorClassesPage: React.FC = () => {
     let inviteSummary = '';
     if (queuedIds.length > 0) {
       const emailRes = await dispatchInvitationEmails(selectedClassId, 'IMPORT_BATCH', queuedIds);
-      inviteSummary = emailRes.error
-        ? ` Email delivery failed (${emailRes.error}); use Retry Failed Invitations.`
-        : ` Registration email ${emailRes.sent > 0 ? 'sent' : 'failed'} (${trimmedEmail}).`;
+      if (emailRes.error || emailRes.failed > 0) {
+        setError(
+          `Student saved to roster, but invitation email delivery failed: ${
+            emailRes.error || 'Email transport rejected message'
+          }`
+        );
+      } else {
+        inviteSummary = ` Registration email sent (${trimmedEmail}).`;
+      }
     }
 
     setAddingStudent(false);
@@ -391,8 +497,9 @@ export const SupervisorClassesPage: React.FC = () => {
     const res = await dispatchInvitationEmails(selectedClassId, mode);
     setBatchSending(null);
 
-    if (res.error && res.attempted === 0) {
+    if (res.error) {
       setError(`${label} failed: ${res.error}`);
+      await loadClassDetails(selectedClassId);
       return;
     }
 
@@ -401,6 +508,12 @@ export const SupervisorClassesPage: React.FC = () => {
         `No eligible students matched "${label}" (${res.skipped} verified/already-active skipped).`
       );
       return;
+    }
+
+    if (res.failed > 0) {
+      setError(
+        `${label}: ${res.failed} email(s) failed delivery. Inspect the Failed error badge on affected student rows.`
+      );
     }
 
     setSuccess(
@@ -522,10 +635,15 @@ export const SupervisorClassesPage: React.FC = () => {
       const dispatch = await dispatchInvitationEmails(selectedClassId, 'SINGLE', [
         emailEditStudent.student_identity_id,
       ]);
-      emailMsg =
-        dispatch.sent > 0
-          ? ` New registration invitation emailed to ${trimmed}.`
-          : ` Email saved, but sending failed: ${dispatch.error || 'use Retry Failed Invitations'}.`;
+      if (dispatch.sent > 0) {
+        emailMsg = ` New registration invitation emailed to ${trimmed}.`;
+      } else {
+        setError(
+          `Personal email updated to ${trimmed}, but sending the invitation failed: ${
+            dispatch.error || 'Email transport rejected message'
+          }`
+        );
+      }
     }
 
     setSavingEmail(false);

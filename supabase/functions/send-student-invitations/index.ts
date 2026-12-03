@@ -289,10 +289,21 @@ async function readSmtpReply(conn: Deno.Conn): Promise<{ code: number; text: str
   throw new Error(`Unexpected EOF reading SMTP response: ${buffer}`);
 }
 
+async function writeAll(conn: Deno.Conn, data: Uint8Array): Promise<void> {
+  let offset = 0;
+  while (offset < data.length) {
+    const written = await conn.write(data.subarray(offset));
+    if (written <= 0) {
+      throw new Error('Unexpected socket write failure while sending email');
+    }
+    offset += written;
+  }
+}
+
 async function sendSmtpCmd(conn: Deno.Conn, cmd: string, expectedPrefixes: number[]): Promise<string> {
   const encoder = new TextEncoder();
   if (cmd !== '') {
-    await conn.write(encoder.encode(`${cmd}\r\n`));
+    await writeAll(conn, encoder.encode(`${cmd}\r\n`));
   }
   const reply = await readSmtpReply(conn);
   if (!expectedPrefixes.includes(reply.code)) {
@@ -370,7 +381,7 @@ async function sendViaSmtp(params: {
       .join('\r\n');
 
     const encoder = new TextEncoder();
-    await conn.write(encoder.encode(`${rawBody}\r\n`));
+    await writeAll(conn, encoder.encode(`${rawBody}\r\n`));
     const dataReply = await readSmtpReply(conn);
     if (dataReply.code !== 250) {
       throw new Error(`SMTP rejected email (${dataReply.code}): ${dataReply.text}`);
@@ -429,10 +440,18 @@ Deno.serve(async (req) => {
     } = await userClient.auth.getUser(jwt);
 
     if (userErr || !user) {
-      return new Response(JSON.stringify({ error: 'Invalid or expired authentication session.' }), {
-        status: 401,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      return new Response(
+        JSON.stringify({
+          error:
+            'Your login session is invalid or has expired on the server. Please sign out and sign in again, then retry sending invitations.',
+          code: 'SESSION_INVALID',
+          detail: userErr?.message || 'session_not_found',
+        }),
+        {
+          status: 401,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        }
+      );
     }
 
     const body = await req.json().catch(() => ({}));
@@ -543,7 +562,7 @@ Deno.serve(async (req) => {
           hostname: smtpHost,
           port: smtpPort,
           useImplicitTls: smtpSecure || smtpPort === 465,
-          useStartTls: !smtpSecure && smtpPort === 587,
+          useStartTls: !smtpSecure && (smtpPort === 587 || smtpPort === 2587),
           username: smtpUser || undefined,
           password: smtpPass || undefined,
           fromAddress: fromEmail,
