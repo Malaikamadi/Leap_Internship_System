@@ -20,9 +20,11 @@ export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const inviteToken = (searchParams.get('invite') || '').trim();
+  const paramStudentId = (searchParams.get('student_id') || '').trim().toUpperCase();
+  const paramEmail = (searchParams.get('email') || '').trim().toLowerCase();
 
-  const [studentId, setStudentId] = useState('');
-  const [email, setEmail] = useState('');
+  const [studentId, setStudentId] = useState(paramStudentId);
+  const [email, setEmail] = useState(paramEmail);
   const [activationCode, setActivationCode] = useState(inviteToken);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -35,7 +37,7 @@ export const RegisterPage: React.FC = () => {
   const [registeredComplete, setRegisteredComplete] = useState(false);
   const [pendingEmailConfirmation, setPendingEmailConfirmation] = useState(false);
 
-  const effectiveSecret = inviteToken || activationCode.trim();
+  const effectiveSecret = activationCode.trim() || inviteToken;
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -421,7 +423,7 @@ export const RegisterPage: React.FC = () => {
                         htmlFor="reg-activation-code"
                         className="block text-xs font-semibold text-slate-700 mb-1.5"
                       >
-                        Activation Code *
+                        Registration Code *
                       </label>
                       <div className="relative">
                         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -433,10 +435,14 @@ export const RegisterPage: React.FC = () => {
                           required
                           value={activationCode}
                           onChange={(e) => setActivationCode(e.target.value)}
-                          placeholder="LEAP-XXXX-YYYY (issued by your Class Supervisor)"
+                          placeholder="LEAP-XXXX-YYYY (from your invitation email or supervisor)"
                           className="block w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm font-mono border border-slate-300 rounded-lg bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#002B49] focus:ring-2 focus:ring-[#002B49]/15 transition-colors uppercase"
                         />
                       </div>
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        Your personal email above must match the approved email address on your
+                        class list.
+                      </p>
                     </div>
                   )}
 

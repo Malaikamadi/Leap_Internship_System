@@ -745,6 +745,7 @@ export const CoordinatorClassesPage: React.FC = () => {
                           <th className="py-2 px-3">Student ID / Name</th>
                           <th className="py-2 px-3">Email</th>
                           <th className="py-2 px-3">Activation</th>
+                          <th className="py-2 px-3">Email Status</th>
                           <th className="py-2 px-3">Eligibility</th>
                           <th className="py-2 px-3">Actions</th>
                         </tr>
@@ -765,10 +766,21 @@ export const CoordinatorClassesPage: React.FC = () => {
                               )}
                             </td>
                             <td className="py-2.5 px-3 text-slate-600">
-                              {st.personal_email || <span className="italic text-slate-400">Not set</span>}
+                              {st.personal_email || (
+                                <span className="italic text-slate-400">No email provided</span>
+                              )}
                             </td>
                             <td className="py-2.5 px-3">
                               <StatusBadge status={st.activation_status} />
+                            </td>
+                            <td className="py-2.5 px-3">
+                              {st.latest_email_status ? (
+                                <StatusBadge status={st.latest_email_status} />
+                              ) : (
+                                <span className="text-slate-400">
+                                  {st.activation_status === 'VERIFIED' ? 'Not required' : 'Not emailed'}
+                                </span>
+                              )}
                             </td>
                             <td className="py-2.5 px-3">
                               <button

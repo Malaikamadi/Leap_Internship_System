@@ -90,14 +90,14 @@ function validateNormalizedRows(rawTable: string[][]): {
     ['full name', 'name', 'student name'].includes(h)
   );
   const emailIdx = headers.findIndex((h) =>
-    ['personal email', 'email', 'email address', 'personal email optional'].includes(h)
+    ['personal email', 'email', 'email address'].includes(h)
   );
 
-  if (idIdx === -1 || nameIdx === -1) {
+  if (idIdx === -1 || nameIdx === -1 || emailIdx === -1) {
     return {
       ok: false,
       error:
-        'Invalid column headers. Required columns: "Student ID", "Full Name", and optional "Personal Email".',
+        'Invalid column headers. Required columns: "Student ID", "Full Name", and "Personal Email".',
       rows: [],
     };
   }
@@ -112,6 +112,7 @@ function validateNormalizedRows(rawTable: string[][]): {
   }
 
   const seenIds = new Set<string>();
+  const seenEmails = new Set<string>();
   const parsed: ParsedClassImportRow[] = [];
 
   for (let i = 0; i < dataRows.length; i += 1) {
@@ -119,7 +120,7 @@ function validateNormalizedRows(rawTable: string[][]): {
     const rowNumber = i + 2; // 1-indexed spreadsheet row including header
     const rawId = String(r[idIdx] ?? '').trim();
     const rawName = String(r[nameIdx] ?? '').trim();
-    const rawEmail = emailIdx >= 0 ? String(r[emailIdx] ?? '').trim() : '';
+    const rawEmail = String(r[emailIdx] ?? '').trim();
 
     const normId = rawId.toUpperCase();
     const normEmail = rawEmail.toLowerCase();
@@ -131,13 +132,18 @@ function validateNormalizedRows(rawTable: string[][]): {
       clientError = 'Student ID must be 3-40 alphanumeric/hyphen characters.';
     } else if (rawName.length < 2) {
       clientError = 'Missing or too short Full Name.';
-    } else if (normEmail && !EMAIL_RE.test(normEmail)) {
+    } else if (!normEmail) {
+      clientError = 'Missing Personal Email address.';
+    } else if (!EMAIL_RE.test(normEmail)) {
       clientError = 'Invalid Personal Email format.';
     } else if (seenIds.has(normId)) {
       clientError = 'Duplicate Student ID within file.';
+    } else if (seenEmails.has(normEmail)) {
+      clientError = 'Duplicate Personal Email within file.';
     }
 
     if (normId) seenIds.add(normId);
+    if (normEmail) seenEmails.add(normEmail);
 
     parsed.push({
       rowNumber,
@@ -230,7 +236,7 @@ export function downloadClassListCsvTemplate(classCode?: string): void {
   const lines = [
     'Student ID,Full Name,Personal Email',
     'LUCT-SL-2026-0101,Fatmata Sesay,fatmata.sesay@gmail.com',
-    'LUCT-SL-2026-0102,Mohamed Bangura,',
+    'LUCT-SL-2026-0102,Mohamed Bangura,mohamed.bangura@outlook.com',
   ];
   const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
@@ -256,7 +262,7 @@ export async function downloadClassListXlsxTemplate(classCode?: string): Promise
     [
       { type: String, value: 'LUCT-SL-2026-0102' },
       { type: String, value: 'Mohamed Bangura' },
-      { type: String, value: '' },
+      { type: String, value: 'mohamed.bangura@outlook.com' },
     ],
   ];
 

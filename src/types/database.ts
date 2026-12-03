@@ -718,12 +718,19 @@ export interface ClassListImportErrorRow {
   created_at: string;
 }
 
+export type EmailDeliveryStatus = 'PENDING' | 'SENT' | 'DELIVERED' | 'FAILED' | 'BOUNCED';
+
 export interface ClassRosterMetrics {
   total_enrolled: number;
   activated_accounts: number;
+  verified_accounts?: number;
   awaiting_activation: number;
   awaiting_email_verification: number;
   suspended_accounts: number;
+  invitations_sent?: number;
+  pending_invitations?: number;
+  failed_emails?: number;
+  expired_invitations?: number;
   activation_percentage: number;
   submitted_applications: number;
   approved_applications: number;
@@ -746,9 +753,34 @@ export interface ClassRosterStudentItem {
   identity_correction_notes: string | null;
   latest_token_type: 'INVITATION_LINK' | 'ACTIVATION_CODE' | null;
   latest_token_expires_at: string | null;
+  latest_token_expired?: boolean;
+  latest_email_status?: EmailDeliveryStatus | null;
+  latest_email_sent_at?: string | null;
+  latest_email_error?: string | null;
+  latest_email_attempts?: number | null;
   application_status: ApplicationStatus | null;
   placement_status: PlacementStatus | null;
   completion_status: CompletionStatus | null;
+}
+
+export interface InvitationHistoryItem {
+  delivery_id: string;
+  token_id: string;
+  token_type: 'INVITATION_LINK' | 'ACTIVATION_CODE';
+  channel: 'EMAIL' | 'MANUAL_CODE';
+  recipient_email: string | null;
+  delivery_status: EmailDeliveryStatus;
+  provider: string | null;
+  provider_message_id: string | null;
+  error_message: string | null;
+  attempt_count: number;
+  created_at: string;
+  sent_at: string | null;
+  delivered_at: string | null;
+  expires_at: string;
+  revoked_at: string | null;
+  revoked_reason: string | null;
+  consumed_at: string | null;
 }
 
 export interface ClassRosterResponse {

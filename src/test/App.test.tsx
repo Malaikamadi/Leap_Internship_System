@@ -95,14 +95,16 @@ describe('Digital LEAP Internship Management System — Public UI, Login & Regis
     ).toBeInTheDocument();
     expect(screen.getByLabelText(/Student ID/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Personal Email Address/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Activation Code/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Registration Code/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/^Password/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Confirm Password/i)).toBeInTheDocument();
     expect(screen.queryByLabelText(/University Email Address/i)).not.toBeInTheDocument();
 
     cleanup();
-    renderWithRoute('/register?invite=sample-invite-token-123');
-    expect(screen.getByText(/Activation invitation link detected/i)).toBeInTheDocument();
+    renderWithRoute('/register?student_id=LUCT-SL-2026-0101&email=fatmata@gmail.com');
+    expect(screen.getByDisplayValue('LUCT-SL-2026-0101')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('fatmata@gmail.com')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Registration Code/i)).toBeInTheDocument();
 
     cleanup();
     renderWithRoute('/reset-password');
@@ -112,17 +114,19 @@ describe('Digital LEAP Internship Management System — Public UI, Login & Regis
     expect(screen.getByLabelText(/^New Password/i)).toBeInTheDocument();
   });
 
-  it('validates class list CSV parsing, blank personal emails, duplicate IDs, and malformed rows', async () => {
+  it('validates class list CSV parsing with mandatory Personal Email, duplicate emails, duplicate IDs, and malformed rows', async () => {
     const csvContent = [
       'Student ID,Full Name,Personal Email',
       'luct-sl-2026-0011,Mariama Conteh,mariama.conteh@gmail.com',
-      'LUCT-SL-2026-0012,Ibrahim Kamara,',
+      'LUCT-SL-2026-0012,Ibrahim Kamara,ibrahim.kamara@outlook.com',
+      'LUCT-SL-2026-0013,Missing Email Student,',
       'bad,Short,not-an-email',
-      'LUCT-SL-2026-0011,Duplicate Row,dup@yahoo.com',
+      'LUCT-SL-2026-0011,Duplicate Row,unique@yahoo.com',
+      'LUCT-SL-2026-0014,Duplicate Email Row,mariama.conteh@gmail.com',
     ].join('\n');
 
     const parsedMatrix = parseCsvText(csvContent);
-    expect(parsedMatrix).toHaveLength(5);
+    expect(parsedMatrix).toHaveLength(7);
 
     const file = new File([csvContent], 'bsc-se-year4.csv', { type: 'text/csv' });
     const res = await parseClassListFile(file);
@@ -130,11 +134,14 @@ describe('Digital LEAP Internship Management System — Public UI, Login & Regis
     expect(res.ok).toBe(true);
     expect(res.fileType).toBe('CSV');
     expect(res.validCount).toBe(2);
-    expect(res.invalidCount).toBe(2);
+    expect(res.invalidCount).toBe(4);
     expect(res.rows[0].student_number).toBe('LUCT-SL-2026-0011');
-    expect(res.rows[1].personal_email).toBe('');
+    expect(res.rows[1].personal_email).toBe('ibrahim.kamara@outlook.com');
     expect(res.rows[2].clientValid).toBe(false);
-    expect(res.rows[3].clientError).toMatch(/Duplicate Student ID/i);
+    expect(res.rows[2].clientError).toMatch(/Missing Personal Email/i);
+    expect(res.rows[3].clientValid).toBe(false);
+    expect(res.rows[4].clientError).toMatch(/Duplicate Student ID/i);
+    expect(res.rows[5].clientError).toMatch(/Duplicate Personal Email/i);
   });
 
   it('renders status badges for all workflow states', () => {

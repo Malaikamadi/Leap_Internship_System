@@ -173,6 +173,8 @@ flowchart TD
 | `supabase/migrations/20261117000012_drop_legacy_registry_notnull.sql` | Drops legacy `NOT NULL` constraints on `student_profiles.registry_id` and `registry_verified_at` so newly activated class-list students do not require legacy registry rows. |
 | `supabase/migrations/20261117000013_class_based_eligibility.sql` | Updates `private.evaluate_eligibility` to honor verified active `class_enrolments.internship_eligible` cohorts alongside transcript checks. |
 | `supabase/migrations/20261117000014_fix_class_rls_function_grants.sql` | Grants `EXECUTE` on `private.is_class_supervisor(uuid)` and `private.can_access_student_identity(uuid)` (and RLS predicate helpers) to `authenticated` so RLS policies evaluate without `permission denied`. |
+| `supabase/migrations/20261117000015_automated_student_invitations.sql` | Enforces mandatory `Personal Email` on new class list imports, adds `public.student_invitation_deliveries`, sets configurable 48-hour default `student_invitation_expiry_hours`, adds `supervisor_update_student_email`, `supervisor_get_student_invitation_history`, separated roster metrics/email status, and service-role invitation queue RPCs. |
+| `supabase/migrations/20261117000016_fix_verify_activation_attempts.sql` | Aligns `verify_student_activation_candidate` attempt logging with `private.student_activation_attempts` (`attempt_status`, `created_at`). |
 
 **Verified Local Migration Reconciliation Counts:**
 - All 24 legacy registry records migrated to `public.student_identities` (19 `VERIFIED`, 5 `SUSPENDED`).
@@ -189,6 +191,10 @@ flowchart TD
   - `supabase/migrations/20261117000012_drop_legacy_registry_notnull.sql`
   - `supabase/migrations/20261117000013_class_based_eligibility.sql`
   - `supabase/migrations/20261117000014_fix_class_rls_function_grants.sql`
+  - `supabase/migrations/20261117000015_automated_student_invitations.sql`
+  - `supabase/migrations/20261117000016_fix_verify_activation_attempts.sql`
+- **Edge Function:**
+  - `supabase/functions/send-student-invitations/index.ts` (Server-side JWT-authenticated batch/single invitation dispatcher with branded HTML + plaintext email rendering, Resend/SMTP/Mailpit support, delivery tracking, and rate limiting)
 - **Frontend & Utilities:**
   - `src/types/database.ts` (Class management, enrolment, import, and academic context types)
   - `src/lib/classListImport.ts` (CSV & Excel `.xlsx` template export, parsing, validation, and error CSV export)
@@ -227,7 +233,11 @@ flowchart TD
 
 ---
 
-## 9. Known Operational Notes & Limitations
+## 9. Production Email Provider Configuration & Known Operational Notes
 
-- Live interactive browser screenshots of the newly added screens were not captured in this terminal-only verification pass; all component rendering, form semantics, CSV validation, TypeScript types, PostgreSQL migrations, RLS policies, and end-to-end Supabase Auth + RPC workflows were verified directly via `npm run build`, `npm run seed:reset`, and `npm test` (`14/14` passing).
-- Email confirmation links during local development require opening the local Mailpit inbox (`http://127.0.0.1:54324`) when `enable_confirmations = true` in Supabase Auth config.
+- **Remaining Hosted Deployment Configuration Required:**
+  - Push migrations `000014`–`000016` to your remote Supabase database (`supabase db push`).
+  - Deploy Edge Function `send-student-invitations` (`supabase functions deploy send-student-invitations`).
+  - Set server-side Edge Function secrets (`supabase secrets set RESEND_API_KEY=...` or `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `INVITATION_FROM_EMAIL`) and enable **Confirm email** under Supabase Auth settings.
+  - Ensure `APP_SITE_URL` (or frontend `window.location.origin`) and Supabase Auth `Redirect URLs` include your hosted domain's `/login`, `/register`, and `/reset-password`.
+- **Browser Screenshot Note:** Automated E2E verification (`npm test`: `14/14` passing) directly verified the running Edge Function, Mailpit SMTP email delivery & HTML payload inspection, Supabase Auth email verification links via Mailpit `/api/v1/messages`, PostgreSQL RLS, and React component rendering. Interactive Chrome screenshots could not be captured because Chrome remote debugging (`chrome://inspect/#remote-debugging`) is not enabled on this host.

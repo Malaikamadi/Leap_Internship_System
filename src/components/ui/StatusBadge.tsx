@@ -36,6 +36,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, label, classNa
       case 'ENROLLED':
       case 'CLAIMED':
       case 'VERIFIED':
+      case 'DELIVERED':
         return {
           wrap: 'bg-emerald-50 text-emerald-800 border-emerald-200/90',
           dot: 'bg-emerald-600',
@@ -47,6 +48,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, label, classNa
       case 'IN_PROGRESS':
       case 'UNCLAIMED':
       case 'INVITATION_ISSUED':
+      case 'SENT':
         return {
           wrap: 'bg-blue-50 text-blue-800 border-blue-200/90',
           dot: 'bg-blue-600',
@@ -55,6 +57,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, label, classNa
       case 'CORRECTION_REQUIRED':
       case 'PENDING':
       case 'PENDING_EMAIL_CONFIRMATION':
+      case 'PENDING_EMAIL_VERIFICATION':
       case 'NOT_ACTIVATED':
       case 'PARTIAL':
       case 'ON_LEAVE':
@@ -67,6 +70,8 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, label, classNa
       case 'CANCELLED':
       case 'NOT_COMPLETED':
       case 'FAILED':
+      case 'BOUNCED':
+      case 'EXPIRED':
       case 'INCOMPLETE':
       case 'CLOSED':
       case 'SUSPENDED':
