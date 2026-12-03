@@ -233,6 +233,38 @@ describe('Digital LEAP System — Class Management, Student Activation, RLS & 12
       p_class_id: classAId,
     });
     const rosterList = (rosterA as { roster: Array<{ student_identity_id: string; student_number: string }> }).roster;
+
+    // Direct table SELECT queries under PostgreSQL RLS (verifies GRANT EXECUTE on private.is_class_supervisor & can_access_student_identity)
+    const { data: sup1VisibleClasses, error: sup1ClsErr } = await sup1Client
+      .from('academic_classes')
+      .select('id, class_code')
+      .eq('id', classAId);
+    expect(sup1ClsErr).toBeNull();
+    expect(sup1VisibleClasses?.length).toBe(1);
+
+    const { data: sup2VisibleClasses, error: sup2ClsErr } = await sup2Client
+      .from('academic_classes')
+      .select('id')
+      .eq('id', classAId);
+    expect(sup2ClsErr).toBeNull();
+    expect(sup2VisibleClasses || []).toHaveLength(0);
+
+    const { data: sup1VisibleIdentities, error: sup1IdErr } = await sup1Client
+      .from('student_identities')
+      .select('id, student_number')
+      .in(
+        'student_number',
+        [optAStudentId, optBStudentId]
+      );
+    expect(sup1IdErr).toBeNull();
+    expect(sup1VisibleIdentities?.length).toBe(2);
+
+    const { data: sup1VisibleImports, error: sup1ImpErr } = await sup1Client
+      .from('class_list_imports')
+      .select('id')
+      .eq('class_id', classAId);
+    expect(sup1ImpErr).toBeNull();
+    expect(sup1VisibleImports?.length).toBe(1);
     const identityOptA = rosterList.find((r) => r.student_number === optAStudentId)!;
     const identityOptB = rosterList.find((r) => r.student_number === optBStudentId)!;
     const identityConc = rosterList.find((r) => r.student_number === concurrentId)!;

@@ -172,6 +172,7 @@ flowchart TD
 | `supabase/migrations/20261117000011_migrate_legacy_registry.sql` | Non-destructive reconciliation of legacy `private.university_student_registry` and existing `public.student_profiles` rows into `public.student_identities`, preserving all existing student accounts, applications, placements, reports, and assessments. |
 | `supabase/migrations/20261117000012_drop_legacy_registry_notnull.sql` | Drops legacy `NOT NULL` constraints on `student_profiles.registry_id` and `registry_verified_at` so newly activated class-list students do not require legacy registry rows. |
 | `supabase/migrations/20261117000013_class_based_eligibility.sql` | Updates `private.evaluate_eligibility` to honor verified active `class_enrolments.internship_eligible` cohorts alongside transcript checks. |
+| `supabase/migrations/20261117000014_fix_class_rls_function_grants.sql` | Grants `EXECUTE` on `private.is_class_supervisor(uuid)` and `private.can_access_student_identity(uuid)` (and RLS predicate helpers) to `authenticated` so RLS policies evaluate without `permission denied`. |
 
 **Verified Local Migration Reconciliation Counts:**
 - All 24 legacy registry records migrated to `public.student_identities` (19 `VERIFIED`, 5 `SUSPENDED`).
@@ -187,6 +188,7 @@ flowchart TD
   - `supabase/migrations/20261117000011_migrate_legacy_registry.sql`
   - `supabase/migrations/20261117000012_drop_legacy_registry_notnull.sql`
   - `supabase/migrations/20261117000013_class_based_eligibility.sql`
+  - `supabase/migrations/20261117000014_fix_class_rls_function_grants.sql`
 - **Frontend & Utilities:**
   - `src/types/database.ts` (Class management, enrolment, import, and academic context types)
   - `src/lib/classListImport.ts` (CSV & Excel `.xlsx` template export, parsing, validation, and error CSV export)
