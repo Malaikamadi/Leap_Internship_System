@@ -1,5 +1,5 @@
 import { readSheet } from 'read-excel-file/browser';
-import writeXlsxFile from 'write-excel-file/browser';
+import writeXlsxFile, { SheetData } from 'write-excel-file/browser';
 import { ClassListImportErrorRow } from '../types/database';
 
 export interface ParsedClassImportRow {
@@ -230,11 +230,11 @@ export function downloadClassListCsvTemplate(classCode?: string): void {
 }
 
 export async function downloadClassListXlsxTemplate(classCode?: string): Promise<void> {
-  const data = [
+  const data: SheetData = [
     [
-      { value: 'Student ID', fontWeight: 'bold' as const },
-      { value: 'Full Name', fontWeight: 'bold' as const },
-      { value: 'Personal Email', fontWeight: 'bold' as const },
+      { value: 'Student ID', fontWeight: 'bold' },
+      { value: 'Full Name', fontWeight: 'bold' },
+      { value: 'Personal Email', fontWeight: 'bold' },
     ],
     [
       { type: String, value: 'LUCT-SL-2026-0101' },
@@ -249,9 +249,8 @@ export async function downloadClassListXlsxTemplate(classCode?: string): Promise
   ];
 
   await writeXlsxFile(data, {
-    fileName: `${classCode || 'leap-class-list'}-template.xlsx`,
     sheet: 'Class List',
-  });
+  }).toFile(`${classCode || 'leap-class-list'}-template.xlsx`);
 }
 
 export function downloadImportErrorsCsv(

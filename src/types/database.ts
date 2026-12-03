@@ -79,6 +79,7 @@ export interface StudentProfileRow {
   user_id: string;
   registry_id?: string;
   registry_verified_at?: string;
+  student_identity_id?: string | null;
   student_number: string;
   faculty: string;
   programme: string;
@@ -88,6 +89,10 @@ export interface StudentProfileRow {
   credits_completed: number;
   skills: string | null;
   emergency_contact: string | null;
+  residential_address?: string | null;
+  career_interests?: string | null;
+  cv_storage_path?: string | null;
+  cv_file_name?: string | null;
   created_at: string;
   updated_at: string;
   profile?: UserProfile;

@@ -66,10 +66,7 @@ export const ProfilePage: React.FC = () => {
       setCareerInterests(sp.career_interests || '');
     }
     if (ctxData) {
-      const ctx = ctxData as StudentAcademicContext;
-      setAcademicContext(ctx);
-      if (ctx.residential_address) setResidentialAddress(ctx.residential_address);
-      if (ctx.career_interests) setCareerInterests(ctx.career_interests);
+      setAcademicContext(ctxData as StudentAcademicContext);
     }
   };
 
@@ -162,7 +159,7 @@ export const ProfilePage: React.FC = () => {
   };
 
   const handleDownloadCv = async () => {
-    const path = academicContext?.cv_storage_path || studentProfile?.cv_storage_path;
+    const path = studentProfile?.cv_storage_path;
     if (!path) return;
     setCvError(null);
     const { data, error } = await supabase.storage
@@ -353,34 +350,39 @@ export const ProfilePage: React.FC = () => {
                   <div>
                     <span className="text-slate-500">Class Assignment</span>
                     <p className="font-bold text-slate-900 mt-0.5">
-                      {academicContext?.class_code
-                        ? `${academicContext.class_code}`
+                      {academicContext?.current_class?.class_code
+                        ? academicContext.current_class.class_code
                         : 'Pending Class Sync'}
                     </p>
-                    {academicContext?.class_name && (
-                      <p className="text-[11px] text-slate-500 truncate" title={academicContext.class_name}>
-                        {academicContext.class_name}
+                    {academicContext?.current_class?.class_name && (
+                      <p
+                        className="text-[11px] text-slate-500 truncate"
+                        title={academicContext.current_class.class_name}
+                      >
+                        {academicContext.current_class.class_name}
                       </p>
                     )}
                   </div>
                   <div>
                     <span className="text-slate-500">Level, Semester &amp; Year</span>
                     <p className="font-bold text-slate-900 mt-0.5">
-                      Year {academicContext?.year_of_study ?? studentProfile?.year_of_study} • Sem{' '}
+                      Year {academicContext?.academic_level ?? studentProfile?.year_of_study} • Sem{' '}
                       {academicContext?.semester ?? studentProfile?.semester ?? 8}
                     </p>
                     <p className="text-[11px] text-slate-500">
-                      {academicContext?.academic_level || 'Undergraduate'} •{' '}
-                      {academicContext?.academic_year || studentProfile?.academic_year || '2025/2026'}
+                      {academicContext?.current_class?.academic_level || 'Undergraduate'} •{' '}
+                      {academicContext?.academic_year ||
+                        academicContext?.current_class?.academic_year ||
+                        '2025/2026'}
                     </p>
                   </div>
                   <div>
                     <span className="text-slate-500">Standing (GPA / Credits)</span>
                     <p className="font-bold text-slate-900 mt-0.5">
-                      {academicContext?.gpa ?? studentProfile?.gpa ?? 'N/A'} GPA
+                      {studentProfile?.gpa ?? 'N/A'} GPA
                     </p>
                     <p className="text-[11px] text-slate-500">
-                      {academicContext?.credits_completed ?? studentProfile?.credits_completed ?? 0} credits
+                      {studentProfile?.credits_completed ?? 0} credits
                     </p>
                   </div>
                   <div className="col-span-2">
@@ -477,14 +479,10 @@ export const ProfilePage: React.FC = () => {
                       <FileText className="h-4 w-4 text-teal-700" />
                       <span>Curriculum Vitae (CV / Resume)</span>
                     </div>
-                    {(academicContext?.cv_storage_path || studentProfile?.cv_storage_path) && (
-                      <Button type="button" variant="outline" size="xs" onClick={handleDownloadCv}>
+                    {studentProfile?.cv_storage_path && (
+                      <Button type="button" variant="outline" size="sm" onClick={handleDownloadCv}>
                         <Download className="h-3.5 w-3.5" />
-                        <span>
-                          {academicContext?.cv_file_name ||
-                            studentProfile?.cv_file_name ||
-                            'Download CV'}
-                        </span>
+                        <span>{studentProfile?.cv_file_name || 'Download CV'}</span>
                       </Button>
                     )}
                   </div>

@@ -17,6 +17,7 @@ import {
   Search,
   CheckCircle2,
   XCircle,
+  Plus,
   X,
   AlertCircle,
   UserPlus,

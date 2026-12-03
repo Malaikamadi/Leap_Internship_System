@@ -333,6 +333,196 @@ export async function seedDatabase({ resetPrimaryStudent = false } = {}) {
   const sp3 = studentProfiles.find((s) => s.user_id === student3User.id);
   const sp4 = studentProfiles.find((s) => s.user_id === student4User.id);
 
+  // 5b. Academic classes, class supervisor assignments, canonical student identities, and class enrolments
+  const classRows = [
+    {
+      class_code: 'BSE-Y4-S8-2025',
+      class_name: 'BSc Software Engineering with Multimedia — Year 4',
+      faculty: 'Faculty of Information & Communication Technology',
+      department: 'Software Engineering & IT',
+      programme: 'BSc (Hons) in Software Engineering with Multimedia',
+      academic_level: 'Year 4 / Undergraduate',
+      semester: 8,
+      academic_year: '2025/2026',
+      class_group: 'Group A',
+      internship_eligible: true,
+      status: 'ACTIVE',
+      created_by: coordinatorUser.id,
+    },
+    {
+      class_code: 'BIT-Y4-S8-2025',
+      class_name: 'BSc Information Technology — Year 4',
+      faculty: 'Faculty of Information & Communication Technology',
+      department: 'Software Engineering & IT',
+      programme: 'BSc (Hons) in Information Technology',
+      academic_level: 'Year 4 / Undergraduate',
+      semester: 8,
+      academic_year: '2025/2026',
+      class_group: 'Group A',
+      internship_eligible: true,
+      status: 'ACTIVE',
+      created_by: coordinatorUser.id,
+    },
+    {
+      class_code: 'BBIS-Y4-S8-2025',
+      class_name: 'BSc Business Information Systems — Year 4',
+      faculty: 'Faculty of Business & Globalization',
+      department: 'Business Information Systems',
+      programme: 'BSc (Hons) in Business Information Systems',
+      academic_level: 'Year 4 / Undergraduate',
+      semester: 8,
+      academic_year: '2025/2026',
+      class_group: 'Group A',
+      internship_eligible: true,
+      status: 'ACTIVE',
+      created_by: coordinatorUser.id,
+    },
+    {
+      class_code: 'BAT-Y4-S8-2025',
+      class_name: 'BSc Architectural Technology — Year 4',
+      faculty: 'Faculty of Architecture & The Built Environment',
+      department: 'Architectural Technology',
+      programme: 'BSc (Hons) in Architectural Technology',
+      academic_level: 'Year 4 / Undergraduate',
+      semester: 8,
+      academic_year: '2025/2026',
+      class_group: 'Group A',
+      internship_eligible: true,
+      status: 'ACTIVE',
+      created_by: coordinatorUser.id,
+    },
+  ];
+
+  const { data: seededClasses, error: clsErr } = await admin
+    .from('academic_classes')
+    .upsert(classRows, { onConflict: 'class_code' })
+    .select();
+  if (clsErr) throw clsErr;
+
+  const classByCode = Object.fromEntries(seededClasses.map((c) => [c.class_code, c]));
+
+  const ensureClassSupervisor = async (classId, supervisorId) => {
+    const { data: activeAssign } = await admin
+      .from('class_supervisor_assignments')
+      .select('id, supervisor_id')
+      .eq('class_id', classId)
+      .eq('status', 'ACTIVE')
+      .maybeSingle();
+
+    if (activeAssign?.supervisor_id === supervisorId) return;
+    if (activeAssign) {
+      await admin
+        .from('class_supervisor_assignments')
+        .update({ status: 'REVOKED', revoked_at: new Date().toISOString() })
+        .eq('id', activeAssign.id);
+    }
+
+    const { error: csaErr } = await admin.from('class_supervisor_assignments').insert({
+      class_id: classId,
+      supervisor_id: supervisorId,
+      assigned_by: coordinatorUser.id,
+      status: 'ACTIVE',
+    });
+    if (csaErr) throw csaErr;
+  };
+
+  await ensureClassSupervisor(classByCode['BSE-Y4-S8-2025'].id, sup1.id);
+  await ensureClassSupervisor(classByCode['BIT-Y4-S8-2025'].id, sup1.id);
+  await ensureClassSupervisor(classByCode['BBIS-Y4-S8-2025'].id, sup2.id);
+  await ensureClassSupervisor(classByCode['BAT-Y4-S8-2025'].id, sup2.id);
+
+  const identitySeeds = [
+    {
+      student_number: 'LUCT-SL-2024-0452',
+      full_name: 'Madi A. Sesay',
+      personal_email: 'student@limkokwing.edu.sl',
+      auth_user_id: studentUser.id,
+      activation_status: 'VERIFIED',
+      email_verified: true,
+      email_verified_at: new Date().toISOString(),
+      activated_at: new Date().toISOString(),
+      classCode: 'BSE-Y4-S8-2025',
+      spId: sp1.id,
+    },
+    {
+      student_number: 'LUCT-SL-2024-0588',
+      full_name: 'Kadiatu Bangura',
+      personal_email: 'kadiatu.bangura@student.limkokwing.edu.sl',
+      auth_user_id: student2User.id,
+      activation_status: 'VERIFIED',
+      email_verified: true,
+      email_verified_at: new Date().toISOString(),
+      activated_at: new Date().toISOString(),
+      classCode: 'BIT-Y4-S8-2025',
+      spId: sp2.id,
+    },
+    {
+      student_number: 'LUCT-SL-2024-0312',
+      full_name: 'Samuel Koroma',
+      personal_email: 'samuel.koroma@student.limkokwing.edu.sl',
+      auth_user_id: student3User.id,
+      activation_status: 'VERIFIED',
+      email_verified: true,
+      email_verified_at: new Date().toISOString(),
+      activated_at: new Date().toISOString(),
+      classCode: 'BBIS-Y4-S8-2025',
+      spId: sp3.id,
+    },
+    {
+      student_number: 'LUCT-SL-2023-0190',
+      full_name: 'Aminata Jalloh',
+      personal_email: 'aminata.jalloh@student.limkokwing.edu.sl',
+      auth_user_id: student4User.id,
+      activation_status: 'VERIFIED',
+      email_verified: true,
+      email_verified_at: new Date().toISOString(),
+      activated_at: new Date().toISOString(),
+      classCode: 'BAT-Y4-S8-2025',
+      spId: sp4.id,
+    },
+  ];
+
+  for (const item of identitySeeds) {
+    const { data: identityRow, error: idErr } = await admin
+      .from('student_identities')
+      .upsert(
+        {
+          student_number: item.student_number,
+          full_name: item.full_name,
+          personal_email: item.personal_email,
+          auth_user_id: item.auth_user_id,
+          activation_status: item.activation_status,
+          email_verified: item.email_verified,
+          email_verified_at: item.email_verified_at,
+          activated_at: item.activated_at,
+          created_by: coordinatorUser.id,
+        },
+        { onConflict: 'student_number' }
+      )
+      .select()
+      .single();
+    if (idErr) throw idErr;
+
+    await admin
+      .from('student_profiles')
+      .update({ student_identity_id: identityRow.id })
+      .eq('id', item.spId);
+
+    const cls = classByCode[item.classCode];
+    const { error: enrErr } = await admin.from('class_enrolments').upsert(
+      {
+        student_identity_id: identityRow.id,
+        class_id: cls.id,
+        enrolment_status: 'ACTIVE',
+        internship_eligible: true,
+        added_by: coordinatorUser.id,
+        added_via: 'LEGACY_MIGRATION',
+      },
+      { onConflict: 'student_identity_id,class_id' }
+    );
+    if (enrErr) throw enrErr;
+  }
+
   // 6. Placement opportunities
   const { data: existingOpps } = await admin.from('placement_opportunities').select('*');
   const ensureOpportunity = async (opp) => {
