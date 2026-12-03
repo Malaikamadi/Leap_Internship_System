@@ -45,6 +45,27 @@ describe('Digital LEAP Internship Management System — Public UI, Login & Regis
     // Must not expose any demo credentials on the landing page
     expect(screen.queryByText(/LeapDemo!2026/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Six Role Demonstration Accounts/i)).not.toBeInTheDocument();
+
+    // Verify Sierra Leone campus focus, 16-district SVG map, labels, and absence of old global cities
+    expect(
+      screen.getByText(/LIMKOKWING UNIVERSITY OF CREATIVE TECHNOLOGY · SIERRA LEONE/i)
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/SIERRA LEONE INTERNSHIP NETWORK/i).length).toBeGreaterThan(0);
+    expect(
+      screen.getByText(/16 Districts · One Connected Internship Network/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Connecting students to opportunities across Sierra Leone\./i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Freetown · University Hub/i)).toBeInTheDocument();
+    expect(screen.getByText(/Connected internship stakeholders/i)).toBeInTheDocument();
+    expect(screen.getByText(/From application to completion/i)).toBeInTheDocument();
+    expect(screen.getByText(/Secure university registration/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Western Area Urban/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Falaba/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Karene/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Kuala Lumpur/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Gaborone/i)).not.toBeInTheDocument();
   });
 
   it('renders a clean shared login page at /login without exposing demo accounts or test credentials', () => {

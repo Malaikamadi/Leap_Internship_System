@@ -2,7 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { ROLE_HOME_PATH, ROLE_LABELS } from '../types/auth';
-import { GlobalHeroGlobe, MiniTechOrbital } from '../components/landing/GlobalTechBackdrop';
+import { supabase } from '../lib/supabase';
+import { MiniTechOrbital } from '../components/landing/GlobalTechBackdrop';
+import {
+  DistrictPlacementSummary,
+  SierraLeoneInternshipMap,
+  matchSierraLeoneDistrictPcode,
+} from '../components/landing/SierraLeoneInternshipMap';
 import {
   ArrowRight,
   GraduationCap,
@@ -14,8 +20,8 @@ import {
   UserCheck,
   FileText,
   UserPlus,
-  Globe2,
-  Cpu,
+  MapPin,
+  Compass,
 } from 'lucide-react';
 
 interface RevealProps {
@@ -69,8 +75,72 @@ export const LandingPage: React.FC = () => {
   const portalTarget = isAuthenticated && activeRole ? ROLE_HOME_PATH[activeRole] : '/login';
 
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
+  const [placementSummaries, setPlacementSummaries] = useState<
+    Record<string, DistrictPlacementSummary>
+  >({});
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setPlacementSummaries({});
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const [{ data: orgs }, { data: pls }] = await Promise.all([
+          supabase.from('host_organizations').select('id, name, city, address, is_active').eq('is_active', true),
+          supabase.from('placements').select('organization_id, status').in('status', ['CONFIRMED', 'ACTIVE', 'COMPLETED']),
+        ]);
+
+        if (cancelled) return;
+        const summaries: Record<string, DistrictPlacementSummary> = {};
+        const orgDistrictMap: Record<string, string> = {};
+
+        for (const org of orgs || []) {
+          const pcode =
+            matchSierraLeoneDistrictPcode(org.city) ||
+            matchSierraLeoneDistrictPcode(org.address);
+          if (!pcode) continue;
+          orgDistrictMap[org.id] = pcode;
+          if (!summaries[pcode]) {
+            summaries[pcode] = {
+              districtPcode: pcode,
+              organizationCount: 0,
+              activePlacementCount: 0,
+              organizationNames: [],
+            };
+          }
+          summaries[pcode].organizationCount += 1;
+          summaries[pcode].organizationNames.push(org.name);
+        }
+
+        for (const pl of pls || []) {
+          const pcode = orgDistrictMap[pl.organization_id];
+          if (pcode && summaries[pcode]) {
+            summaries[pcode].activePlacementCount += 1;
+          }
+        }
+
+        setPlacementSummaries(summaries);
+      } catch {
+        if (!cancelled) setPlacementSummaries({});
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated]);
 
   const handleHeroMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = (e.clientX - rect.left) / rect.width - 0.5;
     const ny = (e.clientY - rect.top) / rect.height - 0.5;
@@ -81,52 +151,51 @@ export const LandingPage: React.FC = () => {
   };
 
   const tickerItems = [
-    'Limkokwing Global Campus Network',
-    'Freetown • Sierra Leone Tech Hub',
-    'Software Engineering & Multimedia',
-    'Information Technology',
-    'Business Information Systems',
-    'Architectural Technology',
-    'Creative Innovation & Design',
-    'Protected Student Registry',
-    'PostgreSQL Row-Level Security',
+    'Student Career Development',
+    'Internship Placement Management',
+    'Academic Supervision',
+    'Industry Partnerships',
+    'Internship Visitation',
+    'Digital Reporting and Assessment',
+    'Secure Student Records',
+    'Sierra Leone Internship Network',
   ];
 
   const processSteps = [
     {
       step: '01',
       title: 'Registry Verification & Application',
-      processRef: 'DFD 1.0',
-      states: 'DRAFT → SUBMITTED → APPROVED',
+      processRef: 'STAGE 01',
+      states: 'APPLICATION → APPROVAL',
       description:
-        'Students verify their Student ID against the protected University Student Registry, complete their academic profile, and submit an internship application for LEAP Coordinator eligibility review.',
+        'Students verify their Student ID against official university records, complete their academic profile, and submit an internship application for coordinator review.',
       icon: FileText,
     },
     {
       step: '02',
       title: 'Placement Matching & Supervision',
-      processRef: 'DFD 2.0',
-      states: 'PENDING → CONFIRMED → ACTIVE',
+      processRef: 'STAGE 02',
+      states: 'MATCHING → CONFIRMATION',
       description:
         'Approved students are assigned to verified industry host opportunities across Sierra Leone, confirmed by the host organization, and paired with an academic supervisor.',
       icon: Building2,
     },
     {
       step: '03',
-      title: 'Progress Reporting & Academic Feedback',
-      processRef: 'DFD 3.0',
-      states: 'DRAFT → UNDER REVIEW → ACCEPTED',
+      title: 'Reporting, Visitation & Feedback',
+      processRef: 'STAGE 03',
+      states: 'SUPERVISION → VISITATION',
       description:
-        'Interns log structured workplace activities, learning outcomes, and hours. Assigned academic supervisors review reports, track revisions, and issue documented feedback.',
+        'Interns log workplace progress and participation reports while assigned academic supervisors conduct reviews, workplace visits, and documented feedback.',
       icon: ClipboardCheck,
     },
     {
       step: '04',
       title: 'Workplace Evaluation & Completion',
-      processRef: 'DFD 4.0',
-      states: 'EVALUATED → FINALIZED → COMPLETED',
+      processRef: 'STAGE 04',
+      states: 'EVALUATION → COMPLETION',
       description:
-        'Host supervisors submit six-criterion workplace evaluations, academic staff finalize composite scores, and verified completion records update institutional analytics.',
+        'Host supervisors submit structured workplace evaluations, academic staff finalize assessments, and verified completion records update institutional reporting.',
       icon: Award,
     },
   ];
@@ -134,21 +203,21 @@ export const LandingPage: React.FC = () => {
   const governancePillars = [
     {
       num: '01',
-      title: 'State-Machine Enforced Workflows',
+      title: 'Structured Stage Progression',
       description:
-        'Every transition across applications, placements, progress reports, and assessments is validated inside transactional PostgreSQL functions, preventing skipped stages or unauthorized approvals.',
+        'Every transition across applications, placements, progress reports, and assessments is validated end-to-end, preventing skipped stages or unauthorized approvals.',
     },
     {
       num: '02',
       title: 'Protected University Student Registry',
       description:
-        'Student self-registration verifies Student ID and institutional email against protected Registrar records, populating authoritative Faculty, Programme, Year, and GPA standing automatically.',
+        'Student self-registration verifies Student ID and institutional email against official Registrar records, populating authoritative Faculty, Programme, Year, and GPA standing automatically.',
     },
     {
       num: '03',
-      title: 'Configurable Academic Policy Governance',
+      title: 'Configurable Academic Governance',
       description:
-        'Eligibility thresholds, minimum accepted progress reports, and composite grading weights are stored in auditable database configuration tables manageable by System Administrators.',
+        'Eligibility thresholds, minimum required progress reports, and assessment grading weights are centrally managed by authorized university administrators.',
     },
   ];
 
@@ -288,7 +357,7 @@ export const LandingPage: React.FC = () => {
         </div>
       </header>
 
-      {/* Hero Section — Unobstructed Global World Globe Showcase + Bottom Interactive Command Deck */}
+      {/* Hero Section — Sierra Leone Internship Network Map Showcase */}
       <section
         onMouseMove={handleHeroMouseMove}
         onMouseLeave={() => setParallax({ x: 0, y: 0 })}
@@ -307,12 +376,12 @@ export const LandingPage: React.FC = () => {
         />
 
         <div className="relative z-10 mx-auto max-w-7xl px-4 pt-12 pb-10 sm:px-6 lg:px-8 lg:pt-16 lg:pb-12">
-          {/* Top Split: Left Editorial Copy + Right 100% Unobstructed Wireframe Globe */}
+          {/* Top Split: Left Editorial Copy + Right Sierra Leone Interactive Map */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
             <div className="lg:col-span-6 space-y-6">
               <div className="leap-hero-rise inline-flex items-center gap-2.5 rounded-md border border-teal-400/30 bg-teal-500/10 px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-widest text-teal-300">
-                <Globe2 className="h-3.5 w-3.5 text-teal-300 animate-pulse" />
-                <span>Global University of Creative Technology • Sierra Leone</span>
+                <MapPin className="h-3.5 w-3.5 text-teal-300 shrink-0" />
+                <span>LIMKOKWING UNIVERSITY OF CREATIVE TECHNOLOGY · SIERRA LEONE</span>
               </div>
 
               <h1 className="leap-hero-rise-delay-1 text-3xl sm:text-4xl lg:text-[2.95rem] font-extrabold tracking-tight text-white leading-[1.09]">
@@ -320,13 +389,10 @@ export const LandingPage: React.FC = () => {
               </h1>
 
               <p className="leap-hero-rise-delay-2 text-sm sm:text-base text-slate-200/90 leading-relaxed max-w-xl">
-                Connecting{' '}
-                <strong className="font-semibold text-white">
-                  Limkokwing University of Creative Technology — Sierra Leone
-                </strong>{' '}
-                students, faculty coordinators, academic supervisors, and industry host
-                organizations through a modern, globally connected experiential learning platform
-                powered by live PostgreSQL workflows.
+                A centralized digital platform connecting students, internship coordinators,
+                academic supervisors and industry partners across Sierra Leone. Streamlining
+                internship applications, placements, supervision, visitation, reporting and
+                assessment at Limkokwing University of Creative Technology.
               </p>
 
               <div className="leap-hero-rise-delay-2 flex flex-wrap items-center gap-3.5 pt-1">
@@ -348,43 +414,48 @@ export const LandingPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="leap-hero-rise-delay-3 grid grid-cols-3 gap-4 pt-5 border-t border-white/15 max-w-lg">
+              <div className="leap-hero-rise-delay-3 grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 border-t border-white/15 max-w-xl">
                 <div>
                   <p className="text-base sm:text-lg font-bold text-white font-display">
                     6 Role Portals
                   </p>
-                  <p className="text-[11px] text-teal-200/80 mt-0.5 leading-snug">
-                    PostgreSQL RLS Isolation
+                  <p className="text-xs text-teal-200/85 mt-0.5 leading-snug">
+                    Connected internship stakeholders
                   </p>
                 </div>
-                <div className="border-l border-white/15 pl-4">
+                <div className="sm:border-l sm:border-white/15 sm:pl-4">
                   <p className="text-base sm:text-lg font-bold text-white font-display">
-                    4 Core Stages
+                    Internship Lifecycle
                   </p>
-                  <p className="text-[11px] text-teal-200/80 mt-0.5 leading-snug">
-                    State-Driven Lifecycle
+                  <p className="text-xs text-teal-200/85 mt-0.5 leading-snug">
+                    From application to completion
                   </p>
                 </div>
-                <div className="border-l border-white/15 pl-4">
+                <div className="sm:border-l sm:border-white/15 sm:pl-4">
                   <p className="text-base sm:text-lg font-bold text-white font-display">
-                    Verified ID
+                    Verified Student Identity
                   </p>
-                  <p className="text-[11px] text-teal-200/80 mt-0.5 leading-snug">
-                    Student Registry Gate
+                  <p className="text-xs text-teal-200/85 mt-0.5 leading-snug">
+                    Secure university registration
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Right Showcase: 100% Unobstructed Animated Global World Globe */}
+            {/* Right Showcase: Interactive Offline Sierra Leone 16-District Map */}
             <div className="lg:col-span-6 leap-hero-rise-delay-1">
-              <GlobalHeroGlobe offsetX={parallax.x} offsetY={parallax.y} />
+              <SierraLeoneInternshipMap
+                offsetX={parallax.x}
+                offsetY={parallax.y}
+                placementSummaries={placementSummaries}
+                isAuthenticatedView={isAuthenticated}
+              />
             </div>
           </div>
         </div>
       </section>
 
-      {/* Global Tech University Kinetic Ticker Strip */}
+      {/* Bottom Animated Banner */}
       <div className="bg-[#001220] border-b border-teal-500/20 py-3 overflow-hidden">
         <div className="leap-marquee-track">
           {[...tickerItems, ...tickerItems].map((item, idx) => (
@@ -392,7 +463,7 @@ export const LandingPage: React.FC = () => {
               key={`${item}-${idx}`}
               className="inline-flex items-center gap-3 px-6 text-[11px] font-mono uppercase tracking-widest text-teal-200/80 whitespace-nowrap"
             >
-              <Cpu className="h-3 w-3 text-teal-400 shrink-0" />
+              <Compass className="h-3 w-3 text-teal-400 shrink-0" />
               <span>{item}</span>
             </div>
           ))}
@@ -421,13 +492,13 @@ export const LandingPage: React.FC = () => {
 
               <div className="mt-6 rounded-lg border border-slate-200 bg-[#f7f9fb] p-4 flex items-start gap-3">
                 <div className="h-8 w-8 rounded-md bg-[#002B49] text-teal-300 flex items-center justify-center shrink-0">
-                  <Globe2 className="h-4 w-4" />
+                  <MapPin className="h-4 w-4" />
                 </div>
                 <div className="text-xs">
-                  <p className="font-bold text-[#002B49]">Global Standards, Local Impact</p>
+                  <p className="font-bold text-[#002B49]">Campus &amp; National Industry Alignment</p>
                   <p className="text-slate-600 mt-0.5 leading-relaxed">
                     Built for Limkokwing University&apos;s Sierra Leone campus to align students
-                    with banking, telecom, civic tech, and creative industries across Freetown.
+                    with banking, telecom, civic technology, and creative organizations nationwide.
                   </p>
                 </div>
               </div>
@@ -536,8 +607,8 @@ export const LandingPage: React.FC = () => {
               Six Stakeholders, One Centralized Platform
             </h2>
             <p className="mt-3 text-sm text-slate-600 leading-relaxed">
-              All participants authenticate through one shared login gateway and enter a dedicated
-              role workspace enforced by PostgreSQL Row-Level Security.
+              All participants sign in through a single institutional gateway and enter a tailored
+              workspace enforcing their academic or industry permissions.
             </p>
           </RevealSection>
 
@@ -593,7 +664,7 @@ export const LandingPage: React.FC = () => {
 
               <div className="relative z-10 max-w-xl">
                 <p className="text-[11px] font-mono font-bold uppercase tracking-widest text-teal-300">
-                  Global University Portal Access
+                  Limkokwing University · Sierra Leone Portal Access
                 </p>
                 <h3 className="text-lg sm:text-xl font-bold mt-1">
                   Launch your verified LEAP internship workflow
