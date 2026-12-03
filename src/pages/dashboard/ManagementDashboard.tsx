@@ -170,6 +170,55 @@ export const ManagementDashboard: React.FC = () => {
         </div>
       </div>
 
+      {stats?.official_reports_summary && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Institutional Official Reporting Compliance</CardTitle>
+            <Link to="/app/management/reports" className="text-xs font-bold text-[#002B49] hover:text-teal-700">
+              Detailed Breakdown →
+            </Link>
+          </CardHeader>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 text-xs">
+            <div>
+              <p className="text-slate-500">Assigned Required</p>
+              <p className="text-xl font-bold text-[#002B49] mt-0.5 tabular-nums">
+                {stats.official_reports_summary.required_assignments}
+              </p>
+            </div>
+            <div>
+              <p className="text-slate-500">Submitted Official</p>
+              <p className="text-xl font-bold text-teal-700 mt-0.5 tabular-nums">
+                {stats.official_reports_summary.submitted_official_reports}
+              </p>
+            </div>
+            <div>
+              <p className="text-slate-500">Awaiting Review</p>
+              <p className="text-xl font-bold text-amber-700 mt-0.5 tabular-nums">
+                {stats.official_reports_summary.awaiting_review_official}
+              </p>
+            </div>
+            <div>
+              <p className="text-slate-500">Accepted Official</p>
+              <p className="text-xl font-bold text-emerald-700 mt-0.5 tabular-nums">
+                {stats.official_reports_summary.accepted_official_reports}
+              </p>
+            </div>
+            <div>
+              <p className="text-slate-500">Career Fair Reports</p>
+              <p className="text-xl font-bold text-[#002B49] mt-0.5 tabular-nums">
+                {stats.official_reports_summary.career_fair_submitted}
+              </p>
+            </div>
+            <div>
+              <p className="text-slate-500">Supervisor Reports</p>
+              <p className="text-xl font-bold text-indigo-700 mt-0.5 tabular-nums">
+                {stats.official_reports_summary.supervisor_reports_submitted}
+              </p>
+            </div>
+          </div>
+        </Card>
+      )}
+
       {/* Primary Charts Row */}
       <div className="leap-stagger-3 grid grid-cols-1 lg:grid-cols-12 gap-6">
         <Card className="lg:col-span-7">

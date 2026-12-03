@@ -10,6 +10,7 @@ import {
   CompletionRecordRow,
   NotificationRow,
   ReportFeedbackRow,
+  ReportingDashboardMetrics,
 } from '../../types/database';
 import { Card, CardHeader, CardTitle } from '../../components/ui/Card';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -51,6 +52,7 @@ export const StudentDashboard: React.FC = () => {
   const [completion, setCompletion] = useState<CompletionRecordRow | null>(null);
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
   const [minRequiredReports, setMinRequiredReports] = useState<number>(1);
+  const [officialMetrics, setOfficialMetrics] = useState<ReportingDashboardMetrics | null>(null);
 
   const loadDashboard = useCallback(async () => {
     if (!user?.id) return;
@@ -74,7 +76,13 @@ export const StudentDashboard: React.FC = () => {
     setStudentProfile(sp);
 
     if (sp) {
-      const [{ data: apps }, { data: placements }, { data: repRows }, { data: compRow }] =
+      const [
+        { data: apps },
+        { data: placements },
+        { data: repRows },
+        { data: compRow },
+        { data: repMetrics },
+      ] =
         await Promise.all([
           supabase
             .from('internship_applications')
@@ -100,7 +108,9 @@ export const StudentDashboard: React.FC = () => {
             .order('created_at', { ascending: false })
             .limit(1)
             .maybeSingle(),
+          supabase.rpc('get_reporting_dashboard_metrics'),
         ]);
+      setOfficialMetrics((repMetrics as ReportingDashboardMetrics) || null);
 
       const latestApp = (apps?.[0] as InternshipApplicationRow) || null;
       const latestPl = (placements?.[0] as PlacementRow) || null;
@@ -533,6 +543,37 @@ export const StudentDashboard: React.FC = () => {
               }))}
               emptyMessage="No supervisor report feedback recorded yet."
             />
+
+            {officialMetrics && (
+              <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-4 text-xs">
+                  <span>
+                    <strong className="text-[#002B49]">{officialMetrics.required_reports}</strong>{' '}
+                    assigned official reports
+                  </span>
+                  <span>
+                    <strong className="text-emerald-700">{officialMetrics.submitted_reports}</strong>{' '}
+                    submitted
+                  </span>
+                  <span>
+                    <strong className="text-amber-700">{officialMetrics.outstanding_reports}</strong>{' '}
+                    outstanding
+                  </span>
+                  {officialMetrics.overdue_reports > 0 && (
+                    <span className="text-rose-700 font-semibold">
+                      {officialMetrics.overdue_reports} overdue
+                    </span>
+                  )}
+                </div>
+                <Link
+                  to="/app/student/reports?category=CAREER_FAIR"
+                  className="text-xs font-bold text-[#002B49] hover:text-teal-700 inline-flex items-center gap-1"
+                >
+                  <span>Career Fair &amp; Official Reports</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            )}
           </Card>
         </div>
 

@@ -408,6 +408,17 @@ export interface ManagementStatistics {
   average_host_rating: number | null;
   total_verified_hours: number;
   partner_organizations: number;
+  official_reports_summary?: {
+    required_assignments: number;
+    submitted_official_reports: number;
+    awaiting_review_official: number;
+    accepted_official_reports: number;
+    correction_required_official: number;
+    outstanding_official_reports: number;
+    overdue_official_reports: number;
+    career_fair_submitted: number;
+    supervisor_reports_submitted: number;
+  };
   by_faculty: Array<{
     faculty: string;
     students: number;
@@ -436,4 +447,187 @@ export interface ManagementStatistics {
     final_score: number | null;
     decided_at: string | null;
   }>;
+}
+
+export type ReportCategory =
+  | 'CAREER_FAIR'
+  | 'STUDENT_INTERNSHIP'
+  | 'ACADEMIC_SUPERVISOR'
+  | 'INTERNSHIP_VISITATION'
+  | 'HOST_EVALUATION'
+  | 'CUSTOM';
+
+export type TemplateStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+export type ReportAudience = 'STUDENT' | 'SUPERVISOR' | 'COORDINATOR';
+
+export interface ReportTemplateRow {
+  id: string;
+  code: string;
+  category: ReportCategory;
+  audience: ReportAudience;
+  title: string;
+  description: string | null;
+  is_provisional: boolean;
+  status: TemplateStatus;
+  current_version_id: string | null;
+  created_by: string | null;
+  archived_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReportTemplateVersionRow {
+  id: string;
+  template_id: string;
+  version_number: number;
+  academic_year: string;
+  reporting_period: string | null;
+  event_name: string | null;
+  event_theme: string | null;
+  instructions: string | null;
+  default_due_at: string | null;
+  is_historical_deadline: boolean;
+  requires_declaration: boolean;
+  declaration_text: string | null;
+  schema_definition: Record<string, unknown>;
+  official_pdf_bucket: string | null;
+  official_pdf_path: string | null;
+  official_pdf_filename: string | null;
+  published_at: string | null;
+  published_by: string | null;
+  created_at: string;
+}
+
+export interface ReportAssignmentRow {
+  id: string;
+  template_version_id: string;
+  academic_year: string;
+  target_role: 'student' | 'supervisor';
+  student_id: string | null;
+  supervisor_id: string | null;
+  placement_id: string | null;
+  is_required: boolean;
+  due_at: string | null;
+  assigned_by: string | null;
+  assigned_at: string;
+  status: 'ACTIVE' | 'CANCELLED';
+}
+
+export interface CareerFairOrganisationRow {
+  row_number: number;
+  organisation_name: string;
+  key_lesson_or_opportunity: string;
+}
+
+export interface CareerFairActionPlanRow {
+  action_key: string;
+  action_label: string;
+  plan_details?: string;
+  target_date: string;
+}
+
+export interface CareerFairFormData {
+  section_1_introduction: string;
+  section_2_day_one: {
+    cv_cover_letter: string;
+    interview_skills: string;
+    linkedin_networking: string;
+    employability_impact: string;
+  };
+  section_3_day_two: {
+    opening_and_panel_lessons: string;
+    booth_interactions: string;
+    organisations_engaged: CareerFairOrganisationRow[];
+  };
+  section_4_action_plan: {
+    major_lessons: string;
+    actions: CareerFairActionPlanRow[];
+  };
+  section_5_challenges_recommendations: {
+    challenges: string;
+    recommendations: string;
+  };
+  section_6_conclusion: string;
+}
+
+export interface SupervisorReportFormData {
+  visit_date?: string;
+  visit_location?: string;
+  workplace_mentor_met?: string;
+  performance_observations: string;
+  challenges_concerns: string;
+  recommendations: string;
+  follow_up_actions: string;
+}
+
+export interface ReportSubmissionRow {
+  id: string;
+  template_version_id: string;
+  assignment_id: string | null;
+  author_user_id: string;
+  student_id: string | null;
+  supervisor_id: string | null;
+  placement_id: string | null;
+  academic_year: string;
+  author_snapshot: Record<string, unknown>;
+  form_data: Record<string, unknown>;
+  status: ReportStatus;
+  version: number;
+  declaration_accepted: boolean;
+  declaration_text_snapshot: string | null;
+  electronic_signature: string | null;
+  declared_at: string | null;
+  declared_by_user_id: string | null;
+  submitted_at: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReportSubmissionRevisionRow {
+  id: string;
+  submission_id: string;
+  version: number;
+  form_data: Record<string, unknown>;
+  author_snapshot: Record<string, unknown>;
+  declaration_accepted: boolean;
+  electronic_signature: string | null;
+  declared_at: string | null;
+  created_at: string;
+}
+
+export interface ReportSubmissionReviewRow {
+  id: string;
+  submission_id: string;
+  reviewer_id: string | null;
+  from_status: ReportStatus | null;
+  to_status: ReportStatus;
+  comments: string | null;
+  created_at: string;
+}
+
+export interface ReportAttachmentRow {
+  id: string;
+  submission_id: string | null;
+  progress_report_id: string | null;
+  uploaded_by: string;
+  bucket_id: string;
+  storage_path: string;
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  created_at: string;
+}
+
+export interface ReportingDashboardMetrics {
+  scope: string;
+  required_reports: number;
+  submitted_reports: number;
+  outstanding_reports: number;
+  overdue_reports: number;
+  awaiting_review: number;
+  accepted_reports: number;
+  correction_required: number;
+  career_fair_reports: number;
+  supervisor_reports: number;
 }

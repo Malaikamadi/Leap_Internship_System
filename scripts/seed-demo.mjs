@@ -13,6 +13,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js';
+import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -419,6 +420,7 @@ export async function seedDatabase({ resetPrimaryStudent = false } = {}) {
 
   // 7. Reset primary student (Madi A. Sesay) if requested so the 12-step live demo starts cleanly
   if (resetPrimaryStudent) {
+    await admin.from('report_submissions').delete().eq('student_id', sp1.id);
     await admin.from('placements').delete().eq('student_id', sp1.id);
     await admin.from('internship_applications').delete().eq('student_id', sp1.id);
   }
@@ -639,6 +641,50 @@ export async function seedDatabase({ resetPrimaryStudent = false } = {}) {
       decided_by: supervisorUser.id,
       decided_at: new Date().toISOString(),
     });
+  }
+
+  // 11. Upload Official Career Fair 2026 Blank PDF Template to Storage & assign to seeded students
+  const pdfTemplatePath = path.resolve(
+    process.cwd(),
+    'public/templates/career-fair-2026-report-template.pdf'
+  );
+  if (fs.existsSync(pdfTemplatePath)) {
+    const pdfBytes = fs.readFileSync(pdfTemplatePath);
+    await admin.storage.from('report-templates').upload(
+      'career-fair-2026/career-fair-2026-report-template.pdf',
+      pdfBytes,
+      { contentType: 'application/pdf', upsert: true }
+    );
+  }
+
+  const { data: careerFairTpl } = await admin
+    .from('report_templates')
+    .select('id, current_version_id')
+    .eq('code', 'career-fair-participation')
+    .maybeSingle();
+
+  if (careerFairTpl?.current_version_id) {
+    for (const sp of [sp1, sp2, sp3, sp4]) {
+      const { data: existingAssign } = await admin
+        .from('report_assignments')
+        .select('id')
+        .eq('template_version_id', careerFairTpl.current_version_id)
+        .eq('student_id', sp.id)
+        .eq('status', 'ACTIVE')
+        .maybeSingle();
+
+      if (!existingAssign) {
+        await admin.from('report_assignments').insert({
+          template_version_id: careerFairTpl.current_version_id,
+          academic_year: '2026/2027',
+          target_role: 'student',
+          student_id: sp.id,
+          is_required: true,
+          due_at: '2026-11-11T12:00:00Z',
+          assigned_by: coordinatorUser.id,
+        });
+      }
+    }
   }
 
   // Record a seed audit event

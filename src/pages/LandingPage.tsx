@@ -14,10 +14,8 @@ import {
   UserCheck,
   FileText,
   UserPlus,
-  CheckCircle2,
   Globe2,
   Cpu,
-  Terminal,
 } from 'lucide-react';
 
 interface RevealProps {
@@ -70,48 +68,7 @@ export const LandingPage: React.FC = () => {
   const { isAuthenticated, activeRole } = useAuth();
   const portalTarget = isAuthenticated && activeRole ? ROLE_HOME_PATH[activeRole] : '/login';
 
-  const [activeStageIdx, setActiveStageIdx] = useState(0);
-  const [consolePaused, setConsolePaused] = useState(false);
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
-
-  const heroStages = [
-    {
-      tag: '01',
-      label: 'Registry Verification',
-      role: 'Student + Registrar',
-      status: 'DRAFT → SUBMITTED',
-      detail: 'Student ID & email verified against the protected University Student Registry.',
-    },
-    {
-      tag: '02',
-      label: 'Coordinator Review',
-      role: 'LEAP Coordinator',
-      status: 'UNDER REVIEW → APPROVED',
-      detail: 'Automated credit, GPA & year-of-study checks govern eligibility approval.',
-    },
-    {
-      tag: '03',
-      label: 'Placement & Supervision',
-      role: 'Host Org + Supervisor',
-      status: 'CONFIRMED → ACTIVE',
-      detail: 'Host confirms placement while academic supervisor reviews weekly reports.',
-    },
-    {
-      tag: '04',
-      label: 'Evaluation & Completion',
-      role: 'Supervisor + Management',
-      status: 'FINALIZED → COMPLETED',
-      detail: 'Workplace ratings and composite scores feed live institutional analytics.',
-    },
-  ];
-
-  useEffect(() => {
-    if (consolePaused) return;
-    const timer = window.setInterval(() => {
-      setActiveStageIdx((prev) => (prev + 1) % heroStages.length);
-    }, 3600);
-    return () => window.clearInterval(timer);
-  }, [consolePaused, heroStages.length]);
 
   const handleHeroMouseMove = (e: React.MouseEvent<HTMLElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -422,77 +379,6 @@ export const LandingPage: React.FC = () => {
             {/* Right Showcase: 100% Unobstructed Animated Global World Globe */}
             <div className="lg:col-span-6 leap-hero-rise-delay-1">
               <GlobalHeroGlobe offsetX={parallax.x} offsetY={parallax.y} />
-            </div>
-          </div>
-
-          {/* Horizontal Interactive Workflow Telemetry Bar (Clear Below the Globe!) */}
-          <div
-            onMouseEnter={() => setConsolePaused(true)}
-            onMouseLeave={() => setConsolePaused(false)}
-            className="mt-10 pt-6 border-t border-white/10"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3 text-[10px] font-mono uppercase tracking-widest text-slate-400">
-              <span className="inline-flex items-center gap-2 text-teal-300 font-semibold">
-                <Terminal className="h-3.5 w-3.5" />
-                <span>Live LEAP Workflow Pipeline • Interactive Stage Inspector</span>
-              </span>
-              <span>
-                ACTIVE STAGE: 0{activeStageIdx + 1} / 0{heroStages.length}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {heroStages.map((stage, idx) => {
-                const isActive = idx === activeStageIdx;
-                return (
-                  <button
-                    key={stage.tag}
-                    type="button"
-                    onClick={() => setActiveStageIdx(idx)}
-                    className={`group relative text-left rounded-md border p-3.5 transition-all duration-300 overflow-hidden ${
-                      isActive
-                        ? 'bg-teal-500/15 border-teal-400/65 shadow-md shadow-black/25'
-                        : 'bg-[#001424]/70 border-white/10 hover:bg-white/[0.06] hover:border-white/25'
-                    }`}
-                  >
-                    {isActive && (
-                      <span
-                        className="absolute top-0 left-0 right-0 h-[2px] bg-teal-400"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white">
-                        <CheckCircle2
-                          className={`h-3.5 w-3.5 shrink-0 ${
-                            isActive ? 'text-teal-300' : 'text-slate-500'
-                          }`}
-                        />
-                        <span className="truncate">{stage.label}</span>
-                      </span>
-                      <span
-                        className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
-                          isActive
-                            ? 'bg-teal-400/20 text-teal-200 font-bold'
-                            : 'bg-white/10 text-slate-400'
-                        }`}
-                      >
-                        {stage.tag}
-                      </span>
-                    </div>
-                    <p
-                      className={`mt-1.5 text-[10px] font-mono ${
-                        isActive ? 'text-teal-300' : 'text-slate-400'
-                      }`}
-                    >
-                      {stage.status}
-                    </p>
-                    <p className="mt-1.5 text-[11px] text-slate-300/90 leading-snug">
-                      {stage.detail}
-                    </p>
-                  </button>
-                );
-              })}
             </div>
           </div>
         </div>

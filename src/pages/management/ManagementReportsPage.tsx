@@ -87,6 +87,62 @@ export const ManagementReportsPage: React.FC = () => {
         </Button>
       </div>
 
+      {stats?.official_reports_summary && (
+        <Card className="p-5">
+          <CardTitle className="mb-3">Official Templates &amp; Participation Report Compliance</CardTitle>
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 text-xs">
+            <div className="p-2.5 rounded bg-slate-50 border border-slate-200">
+              <p className="text-slate-500">Required</p>
+              <p className="text-lg font-bold text-[#002B49]">
+                {stats.official_reports_summary.required_assignments}
+              </p>
+            </div>
+            <div className="p-2.5 rounded bg-slate-50 border border-slate-200">
+              <p className="text-slate-500">Submitted</p>
+              <p className="text-lg font-bold text-teal-700">
+                {stats.official_reports_summary.submitted_official_reports}
+              </p>
+            </div>
+            <div className="p-2.5 rounded bg-slate-50 border border-slate-200">
+              <p className="text-slate-500">Outstanding</p>
+              <p className="text-lg font-bold text-amber-700">
+                {stats.official_reports_summary.outstanding_official_reports}
+              </p>
+            </div>
+            <div className="p-2.5 rounded bg-slate-50 border border-slate-200">
+              <p className="text-slate-500">Overdue</p>
+              <p className="text-lg font-bold text-rose-700">
+                {stats.official_reports_summary.overdue_official_reports}
+              </p>
+            </div>
+            <div className="p-2.5 rounded bg-slate-50 border border-slate-200">
+              <p className="text-slate-500">In Review</p>
+              <p className="text-lg font-bold text-sky-700">
+                {stats.official_reports_summary.awaiting_review_official}
+              </p>
+            </div>
+            <div className="p-2.5 rounded bg-slate-50 border border-slate-200">
+              <p className="text-slate-500">Accepted</p>
+              <p className="text-lg font-bold text-emerald-700">
+                {stats.official_reports_summary.accepted_official_reports}
+              </p>
+            </div>
+            <div className="p-2.5 rounded bg-slate-50 border border-slate-200">
+              <p className="text-slate-500">Career Fair</p>
+              <p className="text-lg font-bold text-[#002B49]">
+                {stats.official_reports_summary.career_fair_submitted}
+              </p>
+            </div>
+            <div className="p-2.5 rounded bg-slate-50 border border-slate-200">
+              <p className="text-slate-500">Supervisor</p>
+              <p className="text-lg font-bold text-indigo-700">
+                {stats.official_reports_summary.supervisor_reports_submitted}
+              </p>
+            </div>
+          </div>
+        </Card>
+      )}
+
       {/* Faculty Summary Table */}
       <Card noPadding className="overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">

@@ -750,4 +750,413 @@ describe('Digital LEAP System — Protected University Student Registry, RLS & 1
     expect(actions.has('STAFF_PASSWORD_SETUP_COMPLETED')).toBe(true);
     expect(actions.has('COMPLETION_COMPLETED')).toBe(true);
   }, 30000);
+
+  it('verifies Official Report Templates, Career Fair 2026, Supervisor Reports, Versioning, and Cross-Role RLS', async () => {
+    const studentClient = await signInAs('student@limkokwing.edu.sl');
+    const student2Client = await signInAs('kadiatu.bangura@student.limkokwing.edu.sl');
+    const coordinatorClient = await signInAs('coordinator@limkokwing.edu.sl');
+    const supervisorClient = await signInAs('supervisor@limkokwing.edu.sl');
+    const supervisor2Client = await signInAs('supervisor2@limkokwing.edu.sl');
+    const hostClient = await signInAs('host@slcb.sl');
+    const managementClient = await signInAs('management@limkokwing.edu.sl');
+
+    // 1. Fetch seeded Career Fair 2026 template & assignment (historical deadline non-blocking)
+    const { data: cfTemplate, error: cfTplErr } = await studentClient
+      .from('report_templates')
+      .select('id, current_version_id, status, category')
+      .eq('category', 'CAREER_FAIR')
+      .single();
+    expect(cfTplErr).toBeNull();
+    expect(cfTemplate?.status).toBe('PUBLISHED');
+    expect(cfTemplate?.current_version_id).toBeTruthy();
+
+    const { data: cfAssign } = await studentClient
+      .from('report_assignments')
+      .select('id, template_version_id, due_at')
+      .eq('template_version_id', cfTemplate!.current_version_id!)
+      .maybeSingle();
+    expect(cfAssign).toBeTruthy();
+
+    // 2. Save incomplete Career Fair draft -> validation must block premature submission
+    const { data: draftSubId, error: draftErr } = await studentClient.rpc(
+      'student_save_report_submission',
+      {
+        p_submission_id: null,
+        p_template_version_id: cfTemplate!.current_version_id,
+        p_assignment_id: cfAssign?.id || null,
+        p_placement_id: null,
+        p_form_data: {
+          section_1_introduction: 'Draft only',
+        },
+        p_declaration_accepted: false,
+        p_electronic_signature: null,
+      }
+    );
+    expect(draftErr).toBeNull();
+    expect(draftSubId).toBeTruthy();
+
+    const { error: badSubmitErr } = await studentClient.rpc(
+      'student_submit_report_submission',
+      {
+        p_submission_id: draftSubId,
+        p_declaration_accepted: false,
+        p_electronic_signature: '',
+      }
+    );
+    expect(badSubmitErr).not.toBeNull();
+
+    // 3. Complete valid Career Fair 2026 payload + declaration + signature + submit
+    const fullCfPayload = {
+      section_1_introduction:
+        'Career Fair 2026 introduced industry expectations and graduate internship pipelines across Sierra Leone.',
+      section_2_day_one: {
+        cv_cover_letter: 'Refined my technical CV around verifiable software project outcomes.',
+        interview_skills: 'Practiced STAR behavioural framing and whiteboard system design.',
+        linkedin_networking: 'Updated headline, summary, and industry connection outreach.',
+        employability_impact: 'Increased confidence for structured technical recruitment.',
+      },
+      section_3_day_two: {
+        opening_and_panel_lessons:
+          'Industry leaders emphasized reliability, ethical AI practices, and practical communication.',
+        booth_interactions:
+          'Spoke with engineering leads at Orange SL, Africell, and Rokel Commercial Bank.',
+        organisations_engaged: [
+          {
+            row_number: 1,
+            organisation_name: 'Orange Sierra Leone',
+            key_lesson_or_opportunity: 'Graduate engineering internship cohort and cloud training.',
+          },
+          {
+            row_number: 2,
+            organisation_name: 'Rokel Commercial Bank',
+            key_lesson_or_opportunity: 'FinTech API integration and QA compliance roles.',
+          },
+          { row_number: 3, organisation_name: '', key_lesson_or_opportunity: '' },
+          { row_number: 4, organisation_name: '', key_lesson_or_opportunity: '' },
+          { row_number: 5, organisation_name: '', key_lesson_or_opportunity: '' },
+        ],
+      },
+      section_4_action_plan: {
+        major_lessons: 'Continuous portfolio iteration and domain networking determine readiness.',
+        actions: [
+          {
+            action_key: 'improve_cv_interview',
+            action_label: 'Improve CV and interview skills',
+            target_date: '2026-11-25',
+          },
+          {
+            action_key: 'develop_digital_skills',
+            action_label: 'Develop digital/professional skills',
+            target_date: '2026-12-10',
+          },
+          {
+            action_key: 'pursue_internships',
+            action_label: 'Pursue internships and networking',
+            target_date: '2027-01-15',
+          },
+        ],
+      },
+      section_5_challenges_recommendations: {
+        challenges: 'High queue volume at employer booths during peak midday hours.',
+        recommendations: 'Introduce scheduled digital booth Q&A slots.',
+      },
+      section_6_conclusion:
+        'Career Fair 2026 clarified my goal to pursue full-stack cloud engineering.',
+    };
+
+    const { error: saveFullErr } = await studentClient.rpc('student_save_report_submission', {
+      p_submission_id: draftSubId,
+      p_template_version_id: cfTemplate!.current_version_id,
+      p_assignment_id: cfAssign?.id || null,
+      p_placement_id: null,
+      p_form_data: fullCfPayload,
+      p_declaration_accepted: true,
+      p_electronic_signature: 'Mohamed Kamara',
+    });
+    expect(saveFullErr).toBeNull();
+
+    const { error: submitOkErr } = await studentClient.rpc(
+      'student_submit_report_submission',
+      {
+        p_submission_id: draftSubId,
+        p_declaration_accepted: true,
+        p_electronic_signature: 'Mohamed Kamara',
+      }
+    );
+    expect(submitOkErr).toBeNull();
+
+    const { data: submittedRow } = await studentClient
+      .from('report_submissions')
+      .select('*')
+      .eq('id', draftSubId)
+      .single();
+    expect(submittedRow?.status).toBe('SUBMITTED');
+    expect(submittedRow?.declaration_accepted).toBe(true);
+    expect(submittedRow?.declared_at).toBeTruthy();
+    expect(
+      (submittedRow?.author_snapshot as Record<string, unknown>)?.student_number
+    ).toBeTruthy();
+
+    // 4. Cross-role RLS verification
+    const { data: s2Read } = await student2Client
+      .from('report_submissions')
+      .select('id')
+      .eq('id', draftSubId);
+    expect(s2Read).toEqual([]);
+
+    const { data: hostRead } = await hostClient
+      .from('report_submissions')
+      .select('id')
+      .eq('id', draftSubId);
+    expect(hostRead).toEqual([]);
+
+    const { error: studentCreateTplErr } = await studentClient.rpc(
+      'coordinator_upsert_report_template',
+      {
+        p_template_id: null,
+        p_code: 'unauthorized-stu-tpl',
+        p_category: 'CUSTOM',
+        p_audience: 'STUDENT',
+        p_title: 'Blocked',
+        p_publish: true,
+      }
+    );
+    expect(studentCreateTplErr).not.toBeNull();
+
+    // 5. Coordinator Review -> Correction Required -> Resubmit -> Accept & Lock
+    const { error: startRevErr } = await coordinatorClient.rpc(
+      'reviewer_start_report_submission_review',
+      { p_submission_id: draftSubId }
+    );
+    expect(startRevErr).toBeNull();
+
+    const { error: reqCorrErr } = await coordinatorClient.rpc(
+      'reviewer_decide_report_submission',
+      {
+        p_submission_id: draftSubId,
+        p_decision: 'CORRECTION_REQUIRED',
+        p_comments: 'Add a third employer interaction entry in Section 3.0.',
+      }
+    );
+    expect(reqCorrErr).toBeNull();
+
+    fullCfPayload.section_3_day_two.organisations_engaged[2] = {
+      row_number: 3,
+      organisation_name: 'Africell Sierra Leone',
+      key_lesson_or_opportunity: 'Telecom network monitoring internship.',
+    };
+    const { error: resubmitSaveErr } = await studentClient.rpc(
+      'student_save_report_submission',
+      {
+        p_submission_id: draftSubId,
+        p_template_version_id: cfTemplate!.current_version_id,
+        p_assignment_id: cfAssign?.id || null,
+        p_placement_id: null,
+        p_form_data: fullCfPayload,
+        p_declaration_accepted: true,
+        p_electronic_signature: 'Mohamed Kamara',
+      }
+    );
+    expect(resubmitSaveErr).toBeNull();
+
+    const { error: resubmitErr } = await studentClient.rpc(
+      'student_submit_report_submission',
+      {
+        p_submission_id: draftSubId,
+        p_declaration_accepted: true,
+        p_electronic_signature: 'Mohamed Kamara',
+      }
+    );
+    expect(resubmitErr).toBeNull();
+
+    const { error: acceptErr } = await coordinatorClient.rpc(
+      'reviewer_decide_report_submission',
+      {
+        p_submission_id: draftSubId,
+        p_decision: 'ACCEPTED',
+        p_comments: 'Comprehensive Career Fair 2026 submission accepted.',
+      }
+    );
+    expect(acceptErr).toBeNull();
+
+    // Accepted lock prevents further student edits
+    const { error: lockedEditErr } = await studentClient.rpc(
+      'student_save_report_submission',
+      {
+        p_submission_id: draftSubId,
+        p_template_version_id: cfTemplate!.current_version_id,
+        p_assignment_id: cfAssign?.id || null,
+        p_placement_id: null,
+        p_form_data: fullCfPayload,
+        p_declaration_accepted: true,
+        p_electronic_signature: 'Mohamed Kamara',
+      }
+    );
+    expect(lockedEditErr).not.toBeNull();
+
+    // 6. Template Versioning Isolation & Archiving (isolated versioned template)
+    const { data: verTplV1, error: verTplV1Err } = await coordinatorClient.rpc(
+      'coordinator_upsert_report_template',
+      {
+        p_template_id: null,
+        p_code: `version-test-${Date.now()}`,
+        p_category: 'STUDENT_INTERNSHIP',
+        p_audience: 'STUDENT',
+        p_title: 'Version Isolation Test Template v1',
+        p_academic_year: '2026/2027',
+        p_requires_declaration: true,
+        p_declaration_text: 'I confirm version v1.',
+        p_publish: true,
+      }
+    );
+    expect(verTplV1Err).toBeNull();
+    const vtId = (verTplV1 as { template_id: string }).template_id;
+    const vtV1Id = (verTplV1 as { version_id: string }).version_id;
+
+    const { data: v1SubId, error: v1SubErr } = await studentClient.rpc(
+      'student_save_report_submission',
+      {
+        p_submission_id: null,
+        p_template_version_id: vtV1Id,
+        p_assignment_id: null,
+        p_placement_id: null,
+        p_form_data: {
+          executive_summary: 'Summary v1',
+          projects_and_skills: 'Skills v1',
+          conclusion_and_recommendations: 'Conclusion v1',
+        },
+        p_declaration_accepted: true,
+        p_electronic_signature: 'Madi A. Sesay',
+      }
+    );
+    expect(v1SubErr).toBeNull();
+    const { error: v1SubmitErr } = await studentClient.rpc(
+      'student_submit_report_submission',
+      {
+        p_submission_id: v1SubId,
+        p_declaration_accepted: true,
+        p_electronic_signature: 'Madi A. Sesay',
+      }
+    );
+    expect(v1SubmitErr).toBeNull();
+
+    const { data: v2Result, error: v2Err } = await coordinatorClient.rpc(
+      'coordinator_upsert_report_template',
+      {
+        p_template_id: vtId,
+        p_title: 'Version Isolation Test Template v2',
+        p_academic_year: '2026/2027',
+        p_requires_declaration: true,
+        p_declaration_text: 'I confirm version v2.',
+        p_publish: true,
+      }
+    );
+    expect(v2Err).toBeNull();
+    expect((v2Result as { version_number: number }).version_number).toBe(2);
+
+    // Existing submission remains bound to original version v1
+    const { data: stillBoundSub } = await studentClient
+      .from('report_submissions')
+      .select('template_version_id, declaration_text_snapshot')
+      .eq('id', v1SubId)
+      .single();
+    expect(stillBoundSub?.template_version_id).toBe(vtV1Id);
+    expect(stillBoundSub?.declaration_text_snapshot).toBe('I confirm version v1.');
+
+    // Archive custom template safely
+    const { error: archiveErr } = await coordinatorClient.rpc(
+      'coordinator_archive_report_template',
+      { p_template_id: vtId }
+    );
+    expect(archiveErr).toBeNull();
+
+    // 7. Supervisor Provisional Visitation Report authoring + non-assigned supervisor rejection
+    const { data: visTpl } = await supervisorClient
+      .from('report_templates')
+      .select('id, current_version_id')
+      .eq('category', 'INTERNSHIP_VISITATION')
+      .single();
+    expect(visTpl?.current_version_id).toBeTruthy();
+
+    const { data: supAuth } = await supervisorClient.auth.getUser();
+    const { data: supRec } = await supervisorClient
+      .from('academic_supervisors')
+      .select('id')
+      .eq('user_id', supAuth.user!.id)
+      .single();
+    expect(supRec?.id).toBeTruthy();
+
+    const { data: assignedLinks } = await supervisorClient
+      .from('supervisor_assignments')
+      .select('placement_id')
+      .eq('supervisor_id', supRec!.id)
+      .eq('is_current', true)
+      .limit(1);
+    expect(assignedLinks?.length).toBeGreaterThan(0);
+    const supPlacementId = assignedLinks![0].placement_id;
+
+    // Supervisor 2 is NOT assigned to supPlacementId -> must be rejected
+    const { error: unauthSupErr } = await supervisor2Client.rpc(
+      'supervisor_save_report_submission',
+      {
+        p_submission_id: null,
+        p_template_version_id: visTpl!.current_version_id,
+        p_placement_id: supPlacementId,
+        p_assignment_id: null,
+        p_form_data: {
+          visit_date: '2026-12-03',
+          visit_location: 'Unauthorized attempt',
+          performance_observations: 'Blocked',
+          recommendations: 'Blocked',
+        },
+        p_declaration_accepted: false,
+        p_electronic_signature: null,
+      }
+    );
+    expect(unauthSupErr).not.toBeNull();
+
+    const { data: supDraftId, error: supDraftErr } = await supervisorClient.rpc(
+      'supervisor_save_report_submission',
+      {
+        p_submission_id: null,
+        p_template_version_id: visTpl!.current_version_id,
+        p_placement_id: supPlacementId,
+        p_assignment_id: null,
+        p_form_data: {
+          visit_date: '2026-12-03',
+          visit_location: 'Orange SL HQ, Freetown',
+          workplace_mentor_met: 'Hannah Bangura',
+          performance_observations: 'Student is integrating well with the software team.',
+          challenges_concerns: 'None reported.',
+          recommendations: 'Continue weekly architecture logbook entries.',
+          follow_up_actions: 'Follow up at end-of-placement assessment.',
+        },
+        p_declaration_accepted: true,
+        p_electronic_signature: 'Dr. Aminata Koroma',
+      }
+    );
+    expect(supDraftErr).toBeNull();
+
+    const { error: supSubmitErr } = await supervisorClient.rpc(
+      'supervisor_submit_report_submission',
+      {
+        p_submission_id: supDraftId,
+        p_declaration_accepted: true,
+        p_electronic_signature: 'Dr. Aminata Koroma',
+      }
+    );
+    expect(supSubmitErr).toBeNull();
+
+    // 8. Live Dashboard Reporting Metrics & Management Summary
+    const { data: stuMetrics } = await studentClient.rpc('get_reporting_dashboard_metrics');
+    expect((stuMetrics as { career_fair_reports: number }).career_fair_reports).toBeGreaterThanOrEqual(
+      1
+    );
+
+    const { data: mgmtStats } = await managementClient.rpc('get_management_statistics');
+    const offSummary = (mgmtStats as { official_reports_summary: Record<string, number> })
+      .official_reports_summary;
+    expect(offSummary.career_fair_submitted).toBeGreaterThanOrEqual(1);
+    expect(offSummary.supervisor_reports_submitted).toBeGreaterThanOrEqual(1);
+  }, 30000);
 });

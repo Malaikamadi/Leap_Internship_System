@@ -8,6 +8,7 @@ import {
   ApplicationReviewRow,
   StudentProfileRow,
   PlacementConcernRow,
+  ReportingDashboardMetrics,
 } from '../../types/database';
 import { UserProfile } from '../../types/auth';
 import { Card, CardHeader, CardTitle } from '../../components/ui/Card';
@@ -38,6 +39,7 @@ export const CoordinatorDashboard: React.FC = () => {
   >([]);
   const [recentActivity, setRecentActivity] = useState<ApplicationReviewRow[]>([]);
   const [openConcerns, setOpenConcerns] = useState<PlacementConcernRow[]>([]);
+  const [reportMetrics, setReportMetrics] = useState<ReportingDashboardMetrics | null>(null);
 
   const loadCoordinatorDashboard = useCallback(async () => {
     setLoading(true);
@@ -49,6 +51,7 @@ export const CoordinatorDashboard: React.FC = () => {
       { data: profRows },
       { data: revRows },
       { data: concernRows },
+      { data: repMetricsData },
     ] = await Promise.all([
       supabase.rpc('get_coordinator_summary'),
       supabase
@@ -69,9 +72,11 @@ export const CoordinatorDashboard: React.FC = () => {
         .eq('status', 'OPEN')
         .order('created_at', { ascending: false })
         .limit(5),
+      supabase.rpc('get_reporting_dashboard_metrics'),
     ]);
 
     setSummary((sumData as CoordinatorSummary) || null);
+    setReportMetrics((repMetricsData as ReportingDashboardMetrics) || null);
 
     const spById = Object.fromEntries(
       ((spRows || []) as StudentProfileRow[]).map((s) => [s.id, s])
@@ -209,13 +214,15 @@ export const CoordinatorDashboard: React.FC = () => {
 
         <div className="bg-white p-4">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            Supervision & Reports
+            Supervision &amp; Official Reports
           </p>
           <p className="text-2xl font-bold text-[#002B49] mt-1 font-display tabular-nums">
-            {summary?.outstanding_reports ?? 0}
+            {(summary?.outstanding_reports ?? 0) + (reportMetrics?.awaiting_review ?? 0)}
           </p>
           <p className="text-[11px] text-slate-500 mt-1 tabular-nums">
-            Reports in review • {summary?.unassigned_supervisors ?? 0} unassigned placements
+            {reportMetrics?.submitted_reports ?? 0} official submitted •{' '}
+            {reportMetrics?.outstanding_reports ?? 0} outstanding •{' '}
+            {reportMetrics?.career_fair_reports ?? 0} Career Fair
           </p>
         </div>
       </div>

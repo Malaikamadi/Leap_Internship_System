@@ -30,6 +30,8 @@ import { CoordinatorApplicationsPage } from '../pages/coordinator/CoordinatorApp
 import { CoordinatorOpportunitiesPage } from '../pages/coordinator/CoordinatorOpportunitiesPage';
 import { CoordinatorPlacementsPage } from '../pages/coordinator/CoordinatorPlacementsPage';
 import { CoordinatorMonitoringPage } from '../pages/coordinator/CoordinatorMonitoringPage';
+import { CoordinatorTemplatesPage } from '../pages/coordinator/CoordinatorTemplatesPage';
+import { CoordinatorReportsReviewPage } from '../pages/coordinator/CoordinatorReportsReviewPage';
 
 // Supervisor Pages
 import { SupervisorStudentsPage } from '../pages/supervisor/SupervisorStudentsPage';
@@ -51,6 +53,7 @@ import { AdminAuditPage } from '../pages/admin/AdminAuditPage';
 // Shared Authenticated Pages
 import { NotificationsPage } from '../pages/common/NotificationsPage';
 import { ProfilePage } from '../pages/common/ProfilePage';
+import { ReportsHubPage } from '../pages/common/ReportsHubPage';
 
 export const AppRoutes: React.FC = () => {
   const { activeRole } = useAuth();
@@ -159,6 +162,22 @@ export const AppRoutes: React.FC = () => {
           element={
             <RoleGuard allowedRoles={['coordinator']}>
               <CoordinatorMonitoringPage />
+            </RoleGuard>
+          }
+        />
+        <Route
+          path="coordinator/templates"
+          element={
+            <RoleGuard allowedRoles={['coordinator', 'admin']}>
+              <CoordinatorTemplatesPage />
+            </RoleGuard>
+          }
+        />
+        <Route
+          path="coordinator/reports"
+          element={
+            <RoleGuard allowedRoles={['coordinator', 'admin']}>
+              <CoordinatorReportsReviewPage />
             </RoleGuard>
           }
         />
@@ -276,6 +295,7 @@ export const AppRoutes: React.FC = () => {
         />
 
         {/* Shared Authenticated Routes */}
+        <Route path="reports" element={<ReportsHubPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="profile" element={<ProfilePage />} />
 

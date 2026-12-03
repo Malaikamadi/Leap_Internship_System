@@ -10,6 +10,7 @@ import {
   StudentProfileRow,
   HostOrganizationRow,
   ReportFeedbackRow,
+  ReportingDashboardMetrics,
 } from '../../types/database';
 import { UserProfile } from '../../types/auth';
 import { Card, CardHeader, CardTitle } from '../../components/ui/Card';
@@ -41,6 +42,7 @@ export const SupervisorDashboard: React.FC = () => {
   const [students, setStudents] = useState<StudentProfileRow[]>([]);
   const [profiles, setProfiles] = useState<UserProfile[]>([]);
   const [organizations, setOrganizations] = useState<HostOrganizationRow[]>([]);
+  const [reportMetrics, setReportMetrics] = useState<ReportingDashboardMetrics | null>(null);
 
   const loadSupervisorDashboard = useCallback(async () => {
     if (!user?.id) return;
@@ -55,6 +57,7 @@ export const SupervisorDashboard: React.FC = () => {
       { data: profRows },
       { data: orgRows },
       { data: fbRows },
+      { data: repMetricsData },
     ] = await Promise.all([
       supabase.from('academic_supervisors').select('*').eq('user_id', user.id).maybeSingle(),
       supabase.from('placements').select('*').order('created_at', { ascending: false }),
@@ -68,9 +71,11 @@ export const SupervisorDashboard: React.FC = () => {
         .select('*')
         .order('created_at', { ascending: false })
         .limit(6),
+      supabase.rpc('get_reporting_dashboard_metrics'),
     ]);
 
     setSupervisorRecord((supRow as AcademicSupervisorRow) || null);
+    setReportMetrics((repMetricsData as ReportingDashboardMetrics) || null);
     setPlacements((plRows || []) as PlacementRow[]);
     setReports((repRows || []) as ProgressReportRow[]);
     setCompletions((compRows || []) as CompletionRecordRow[]);
@@ -166,7 +171,10 @@ export const SupervisorDashboard: React.FC = () => {
             <p className="text-2xl font-bold text-[#002B49] mt-0.5 font-display tabular-nums">
               {assessmentTasks.length}
             </p>
-            <p className="text-[11px] text-slate-500">Active placements</p>
+            <p className="text-[11px] text-slate-500">
+              Active placements • {reportMetrics?.supervisor_reports ?? 0} supervisor reports
+              submitted
+            </p>
           </div>
           <Award className="h-5 w-5 text-teal-700" />
         </div>

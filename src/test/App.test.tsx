@@ -5,6 +5,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '../contexts/AuthContext';
 import { AppRoutes } from '../routes/AppRoutes';
 import { StatusBadge } from '../components/ui/StatusBadge';
+import { CareerFairReportForm } from '../components/reports/CareerFairReportForm';
+import {
+  createDefaultCareerFairData,
+  generateOfficialReportPdf,
+  normalizeCareerFairData,
+} from '../lib/reportPdf';
+import { ReportTemplateVersionRow } from '../types/database';
 
 function renderWithRoute(initialRoute = '/') {
   const queryClient = new QueryClient({
@@ -87,5 +94,146 @@ describe('Digital LEAP Internship Management System — Public UI, Login & Regis
     rerender(<StatusBadge status="REJECTED" />);
     expect(screen.getByText(/REJECTED/i)).toBeInTheDocument();
     expect(container.firstChild).toHaveClass('bg-rose-50');
+  });
+
+  it('normalizes Career Fair 2026 structure with 5 organisation rows and 3 action plan items', () => {
+    const cf = normalizeCareerFairData({});
+    expect(cf.section_3_day_two.organisations_engaged).toHaveLength(5);
+    expect(cf.section_3_day_two.organisations_engaged.map((r) => r.row_number)).toEqual([
+      1, 2, 3, 4, 5,
+    ]);
+    expect(cf.section_4_action_plan.actions).toHaveLength(3);
+    expect(cf.section_4_action_plan.actions.map((a) => a.action_label)).toEqual([
+      'Improve CV and interview skills',
+      'Develop digital/professional skills',
+      'Pursue internships and networking',
+    ]);
+  });
+
+  it('renders CareerFairReportForm with locked verified student metadata, official declaration, and historical deadline', () => {
+    const version: ReportTemplateVersionRow = {
+      id: 'ver-cf-2026',
+      template_id: 'tpl-cf-2026',
+      version_number: 1,
+      academic_year: '2026',
+      reporting_period: 'Annual Career Fair',
+      event_name: 'CAREER FAIR 2026',
+      event_theme: 'Preparing Talents for the Future of Work',
+      instructions: 'Complete all sections.',
+      default_due_at: '2026-11-11T12:00:00Z',
+      is_historical_deadline: true,
+      requires_declaration: true,
+      declaration_text:
+        'I declare that this report accurately reflects my participation and learning experiences during Career Fair 2026.',
+      schema_definition: {},
+      official_pdf_bucket: null,
+      official_pdf_path: null,
+      official_pdf_filename: 'CAREER FAIR (2026) REPORT TEMPLATE.pdf',
+      published_at: '2026-10-01T00:00:00Z',
+      published_by: null,
+      created_at: '2026-10-01T00:00:00Z',
+    };
+
+    render(
+      <CareerFairReportForm
+        templateTitle="Career Fair Student Participation Report (2026)"
+        version={version}
+        submission={null}
+        authorSnapshot={{
+          student_name: 'Mariama Conteh',
+          student_number: 'LUCT-SL-2026-0001',
+          department_programme: 'BSc (Hons) Software Engineering with Multimedia',
+          level_year: 'Year 3',
+        }}
+        formData={createDefaultCareerFairData()}
+        declarationAccepted={false}
+        electronicSignature=""
+        canEdit={true}
+        saving={false}
+        submitting={false}
+        dueAt="2026-11-11T12:00:00Z"
+        onChangeData={() => {}}
+        onChangeDeclaration={() => {}}
+        onChangeSignature={() => {}}
+        onSaveDraft={() => {}}
+        onSubmit={(e) => e.preventDefault()}
+        onPreview={() => {}}
+        onDownloadBlankPdf={() => {}}
+        onDownloadCompletedPdf={() => {}}
+      />
+    );
+
+    const studentNameInput = screen.getAllByDisplayValue('Mariama Conteh')[0];
+    expect(studentNameInput).toBeDisabled();
+    expect(studentNameInput).toHaveAttribute('readonly');
+    expect(screen.getByDisplayValue('LUCT-SL-2026-0001')).toBeDisabled();
+    expect(
+      screen.getByText(/I declare that this report accurately reflects my participation/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Wednesday, 11th November 2026 at 12:00 pm/i)
+    ).toBeInTheDocument();
+  });
+
+  it('generates a valid A4 PDF document for a completed Career Fair submission without saving', async () => {
+    const cf = createDefaultCareerFairData();
+    cf.section_1_introduction = 'Career Fair 2026 bridged academic study with Sierra Leone tech employers.';
+    cf.section_3_day_two.organisations_engaged[0].organisation_name = 'Orange Sierra Leone';
+    cf.section_3_day_two.organisations_engaged[0].key_lesson_or_opportunity =
+      'Software engineering graduate trainee track.';
+
+    const doc = await generateOfficialReportPdf({
+      template: {
+        title: 'Career Fair Student Participation Report',
+        category: 'CAREER_FAIR',
+        code: 'career-fair-2026',
+      },
+      version: {
+        version_number: 1,
+        academic_year: '2026',
+        event_name: 'CAREER FAIR 2026',
+        event_theme: 'Preparing Talents for the Future of Work',
+        declaration_text:
+          'I declare that this report accurately reflects my participation and learning experiences during Career Fair 2026.',
+        is_historical_deadline: true,
+        default_due_at: '2026-11-11T12:00:00Z',
+      },
+      submission: {
+        id: 'sub-test-1',
+        template_version_id: 'ver-1',
+        assignment_id: null,
+        author_user_id: 'user-1',
+        student_id: 'sp-1',
+        supervisor_id: null,
+        placement_id: null,
+        academic_year: '2026',
+        author_snapshot: {
+          student_name: 'Mariama Conteh',
+          student_number: 'LUCT-SL-2026-0001',
+          department_programme: 'BSc Software Engineering',
+          level_year: 'Year 3',
+        },
+        form_data: cf as unknown as Record<string, unknown>,
+        status: 'ACCEPTED',
+        version: 1,
+        declaration_accepted: true,
+        declaration_text_snapshot:
+          'I declare that this report accurately reflects my participation and learning experiences during Career Fair 2026.',
+        electronic_signature: 'Mariama Conteh',
+        declared_at: '2026-11-10T10:15:00Z',
+        declared_by_user_id: 'user-1',
+        submitted_at: '2026-11-10T10:15:00Z',
+        reviewed_at: null,
+        created_at: '2026-11-10T10:00:00Z',
+        updated_at: '2026-11-10T10:15:00Z',
+      },
+      saveFile: false,
+    });
+
+    const rawPdf = doc.output('datauristring');
+    expect(rawPdf.startsWith('data:application/pdf')).toBe(true);
+    const asciiPdf = doc.output();
+    expect(asciiPdf).toContain('%PDF-');
+    expect(asciiPdf).toContain('CAREER FAIR 2026');
   });
 });

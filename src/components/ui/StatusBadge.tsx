@@ -18,10 +18,11 @@ type AnyStatus =
 
 interface StatusBadgeProps {
   status: AnyStatus;
+  label?: string;
   className?: string;
 }
 
-export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, className }) => {
+export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, label, className }) => {
   const getStatusStyles = (st: string) => {
     switch (st) {
       case 'APPROVED':
@@ -91,7 +92,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, className }) =
       )}
     >
       <span className={cn('w-1.5 h-1.5 mr-1.5 rounded-full shrink-0', styles.dot)} />
-      {status.replace(/_/g, ' ')}
+      {label || status.replace(/_/g, ' ')}
     </span>
   );
 };

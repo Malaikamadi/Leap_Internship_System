@@ -14,6 +14,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  FileCheck2,
+  FolderKanban,
   Settings,
   Bell,
   User,
@@ -60,7 +62,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             items: [
               { name: 'My Application', to: '/app/student/application', icon: FileText },
               { name: 'My Placement', to: '/app/student/placement', icon: Building2 },
-              { name: 'Progress Reports', to: '/app/student/reports', icon: ClipboardList },
+              { name: 'Reports & Templates', to: '/app/student/reports', icon: ClipboardList },
+              { name: 'Reports Hub', to: '/app/reports', icon: FolderKanban },
               { name: 'Completion & Grades', to: '/app/student/completion', icon: Award },
             ],
           },
@@ -80,9 +83,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
             ],
           },
           {
-            label: 'Oversight',
+            label: 'Oversight & Reporting',
             items: [
               { name: 'Monitoring & Completion', to: '/app/coordinator/monitoring', icon: CheckSquare },
+              { name: 'Report Templates', to: '/app/coordinator/templates', icon: FileText },
+              { name: 'Official Reports Review', to: '/app/coordinator/reports', icon: FileCheck2 },
+              { name: 'Reports Hub', to: '/app/reports', icon: FolderKanban },
             ],
           },
         ];
@@ -96,7 +102,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             label: 'Academic Supervision',
             items: [
               { name: 'Assigned Students', to: '/app/supervisor/students', icon: Users },
-              { name: 'Review Reports', to: '/app/supervisor/reports', icon: ClipboardList },
+              { name: 'Reports & Visitation', to: '/app/supervisor/reports', icon: ClipboardList },
+              { name: 'Reports Hub', to: '/app/reports', icon: FolderKanban },
               { name: 'Assessments & Completion', to: '/app/supervisor/assessments', icon: Award },
             ],
           },
@@ -112,6 +119,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             items: [
               { name: 'Interns & Confirmations', to: '/app/host/interns', icon: Users },
               { name: 'Evaluations & Concerns', to: '/app/host/evaluations', icon: Award },
+              { name: 'Reports Hub', to: '/app/reports', icon: FolderKanban },
             ],
           },
         ];
@@ -122,6 +130,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             items: [
               { name: 'Executive Dashboard', to: '/app/management', end: true, icon: LayoutDashboard },
               { name: 'Institutional Reports', to: '/app/management/reports', icon: BarChart3 },
+              { name: 'Reports Hub', to: '/app/reports', icon: FolderKanban },
             ],
           },
         ];
@@ -137,6 +146,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
               { name: 'Accounts, Roles & Registry', to: '/app/admin/users', icon: Users },
               { name: 'Policy Settings', to: '/app/admin/settings', icon: Settings },
               { name: 'Security Audit Logs', to: '/app/admin/audit', icon: ShieldCheck },
+              { name: 'Report Templates', to: '/app/coordinator/templates', icon: FileText },
+              { name: 'Official Reports Review', to: '/app/coordinator/reports', icon: FileCheck2 },
+              { name: 'Reports Hub', to: '/app/reports', icon: FolderKanban },
             ],
           },
         ];
